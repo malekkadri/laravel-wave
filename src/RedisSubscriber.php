@@ -8,24 +8,44 @@ use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\Events\SseConnectionClosedEvent;
+use RuntimeException;
 
 class RedisSubscriber implements ServerSentEventSubscriber
 {
+    /** @return void */
     public function start(Closure $onMessage, Request $request, string $socket)
     {
-        $redisConnectionName = config('broadcasting.connections.redis.connection');
-
+        $name = config('broadcasting.connections.redis.connection');
         /** @var PhpRedisConnection|PredisConnection $connection */
-        $connection = Redis::connection("$redisConnectionName-subscription");
+        $connection = Redis::connection("$name-subscription");
 
-        register_shutdown_function(function () use ($request, $connection, $socket) {
-            if (connection_aborted() !== 0) {
+        $previousIgnoreAbort = ignore_user_abort(true);
+        $disconnected = new RuntimeException('SSE client disconnected.');
+
+        try {
+            $connection->psubscribe('*', function (string $message, string $channel) use ($onMessage, $disconnected): void {
+                $onMessage($message, $channel);
+
+                if ($this->clientDisconnected()) {
+                    throw $disconnected;
+                }
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception !== $disconnected) {
+                throw $exception;
+            }
+        } finally {
+            try {
+                $connection->disconnect();
+            } finally {
+                ignore_user_abort((bool) $previousIgnoreAbort);
                 event(new SseConnectionClosedEvent($request->user(), $socket));
             }
+        }
+    }
 
-            $connection->disconnect();
-        });
-
-        $connection->psubscribe('*', $onMessage);
+    protected function clientDisconnected(): bool
+    {
+        return connection_aborted() !== 0;
     }
 }
