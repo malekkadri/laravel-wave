@@ -112,6 +112,19 @@ if [[ "${WAVE_LIFECYCLE_TESTS:-yes}" == yes ]]; then
     wait "$idle" 2>/dev/null || true
     # No heartbeat is published. The 45-second Redis read deadline is the fallback.
     assert_baseline "$baseline" 'idle abrupt disconnect' 53 no
+
+    baseline=$(subscriber_ids)
+    timeout 20 php tools/qualification/subscription-exception.php "$WAVE_APP" &
+    failing_subscriber=$!
+    for ((i=0; i<30; i++)); do
+        if [[ $(subscriber_ids) != "$baseline" ]]; then break; fi
+        sleep 0.2
+    done
+    [[ $(subscriber_ids) != "$baseline" ]]
+    snapshot 'callback failure before publication'
+    php "$WAVE_APP/artisan" sse:ping >/dev/null
+    wait "$failing_subscriber"
+    assert_baseline "$baseline" 'callback exception' 5 no
 fi
 
 run() {
@@ -147,3 +160,18 @@ until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; d
 # Redis restart replaces connection IDs. Compare the new server's baseline for each new stream.
 snapshot 'after Redis restart'
 run 10 after-redis-restart
+
+# Drain a live stream through the normal FPM graceful stop signal.
+baseline=$(subscriber_ids)
+curl -fsSN --max-time 60 http://127.0.0.1:8123/wave > "$out/fpm-graceful-stop.sse" &
+draining=$!
+await_frame "$out/fpm-graceful-stop.sse"
+docker compose kill --signal SIGQUIT php
+for ((i=0; i<55; i++)); do
+    if [[ -z "$(docker compose ps --status running -q php)" ]]; then break; fi
+    sleep 1
+done
+[[ -z "$(docker compose ps --status running -q php)" ]]
+wait "$draining"
+[[ $(subscriber_ids) == "$baseline" ]]
+echo 'FPM graceful shutdown returned Redis subscriptions to baseline' >> "$out/cleanup.txt"
