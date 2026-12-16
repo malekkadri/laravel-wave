@@ -3,9 +3,7 @@ name: PHP-FPM endurance
 on:
   pull_request:
     branches: [main]
-    paths:
-      - .github/workflows/endurance.yml
-      - tools/qualification/endurance.sh
+    types: [labeled]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +11,7 @@ permissions:
 
 jobs:
   nginx:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'qualification:endurance'
     runs-on: ubuntu-latest
     timeout-minutes: 160
     env:
