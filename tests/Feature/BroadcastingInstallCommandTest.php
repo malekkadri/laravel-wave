@@ -41,7 +41,7 @@ it(
             ]);
 
         Process::fake([
-            'npm install --save-dev laravel-echo laravel-wave && npm run build' => Process::result(),
+            'npm install --save-dev "laravel-echo@^1.15.3" "laravel-wave@^0.8.1" && npm run build' => Process::result(),
         ]);
 
         $this->artisan('install:broadcasting')

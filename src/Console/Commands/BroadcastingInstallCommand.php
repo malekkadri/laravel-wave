@@ -101,17 +101,17 @@ class BroadcastingInstallCommand extends \Illuminate\Foundation\Console\Broadcas
 
         if (file_exists(base_path('pnpm-lock.yaml'))) {
             $commands = [
-                'pnpm add --save-dev laravel-echo laravel-wave',
+                'pnpm add --save-dev "laravel-echo@^1.15.3" "laravel-wave@^0.8.1"',
                 'pnpm run build',
             ];
         } elseif (file_exists(base_path('yarn.lock'))) {
             $commands = [
-                'yarn add --dev laravel-echo laravel-wave',
+                'yarn add --dev "laravel-echo@^1.15.3" "laravel-wave@^0.8.1"',
                 'yarn run build',
             ];
         } else {
             $commands = [
-                'npm install --save-dev laravel-echo laravel-wave',
+                'npm install --save-dev "laravel-echo@^1.15.3" "laravel-wave@^0.8.1"',
                 'npm run build',
             ];
         }
@@ -169,7 +169,7 @@ class BroadcastingInstallCommand extends \Illuminate\Foundation\Console\Broadcas
             return;
         }
 
-        $repoUrl = 'https://github.com/qruto/laravel-wave';
+        $repoUrl = 'https://github.com/malekkadri/laravel-wave';
 
         if (PHP_OS_FAMILY === 'Darwin') {
             exec("open {$repoUrl}");
