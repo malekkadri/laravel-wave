@@ -21,7 +21,7 @@ BROADCAST_CONNECTION=redis
 REDIS_CLIENT=phpredis
 ~~~
 
-For Laravel 10 applications that read `BROADCAST_DRIVER`, set that variable instead. Verify the active setting with `php artisan config:show broadcasting`. Laravel 11 and later can run `php artisan install:broadcasting`. For a manual setup, install the upstream connector and its Echo peer and add the following to your application entry point.
+For Laravel 10 applications that read `BROADCAST_DRIVER`, set that variable instead. Verify the active setting with `php artisan config:show broadcasting`. Laravel 11 and later can run `php artisan install:broadcasting`. For a manual setup on Laravel 11 or newer, run `php artisan config:publish broadcasting` and ensure the published configuration includes the Redis connection. On Laravel 10, configure the Redis broadcaster in `config/broadcasting.php`. Then install the upstream connector and its Echo peer and add the following to your application entry point.
 
 ~~~sh
 npm install --save-dev 'laravel-echo@^1.15.3' 'laravel-wave@^0.8.1'
@@ -74,6 +74,7 @@ Publish defaults with `php artisan vendor:publish --tag=wave-config`. The stream
 Reserve capacity for long-lived requests and Redis subscriptions. Use `php artisan sse:ping --interval=30` under a supervisor when you need independent periodic pings. Configure proxy buffering and timeouts for SSE and size the worker pool for both open streams and ordinary requests.
 
 - [Deployment, scaling and troubleshooting](docs/deployment.md)
+- [SSE benchmark and local smoke result](docs/benchmark.md)
 - [Laravel, Vue, React, dashboards and notifications](docs/integrations.md)
 - [Migration and rollback](docs/migration.md)
 - [Verification and release checklist](docs/release.md)
