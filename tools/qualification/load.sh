@@ -62,7 +62,9 @@ snapshot() {
         docker compose exec -T redis redis-cli --raw CLIENT LIST TYPE PUBSUB
         printf 'distinct_patterns: '
         docker compose exec -T redis redis-cli PUBSUB NUMPAT
-        curl -fsS --max-time 2 'http://127.0.0.1:8123/_wave_fpm?json'
+        if ! curl -fsS --max-time 2 'http://127.0.0.1:8123/_wave_fpm?json'; then
+            docker compose top php
+        fi
         printf '\n'
     } >> "$out/lifecycle.txt"
 }
@@ -97,7 +99,7 @@ await_frame() {
 
 # Establish readiness without creating an SSE connection in the baseline.
 for ((i=0; i<15; i++)); do
-    if curl -fsS --max-time 2 'http://127.0.0.1:8123/_wave_fpm?json' >/dev/null 2>&1; then break; fi
+    if curl -fsS --max-time 2 'http://127.0.0.1:8123/up' >/dev/null 2>&1; then break; fi
     sleep 1
 done
 snapshot baseline
