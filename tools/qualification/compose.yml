@@ -9,7 +9,10 @@ services:
       timeout: 1s
       retries: 30
   php:
-    build: .
+    build:
+      context: .
+      args:
+        WAVE_FPM_WORKERS: '${WAVE_FPM_WORKERS:-110}'
     volumes: ['${WAVE_APP:?Set WAVE_APP}:/app']
     working_dir: /app
     environment:

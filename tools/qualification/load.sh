@@ -15,6 +15,7 @@ mkdir -p "$out"
     lscpu
     free -m
     ulimit -n
+    printf 'FPM worker budget: %s\\n' "${WAVE_FPM_WORKERS:-110}"
     docker version
     docker compose version
 } > "$out/environment.txt"
@@ -69,7 +70,9 @@ cleanup_failed=0
 run() {
     local clients=$1 label=$2
     echo "Benchmark: $label"
-    node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json"
+    if ! node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json"; then
+        cleanup_failed=1
+    fi
     local connected
     for ((attempt=0; attempt<12; attempt++)); do
         php "$WAVE_APP/artisan" sse:ping >/dev/null
@@ -80,8 +83,12 @@ run() {
     done
     cleanup_failed=1
     # Isolate subsequent measurements after a failed cleanup check.
-    docker compose restart php
-    until wait_for_connection; do sleep 1; done
+    docker compose restart -t 2 php
+    for ((attempt=0; attempt<8; attempt++)); do
+        if wait_for_connection; then return; fi
+        sleep 1
+    done
+    return 1
 }
 
 for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
@@ -89,7 +96,18 @@ for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
 done
 WAVE_BENCH_ROUNDS=8 WAVE_BENCH_PAUSE_MS=4000 run 10 sustained-10
 
+curl -fsSN --max-time 20 http://127.0.0.1:8123/wave > "$out/redis-restart-stream.sse" 2> "$out/redis-restart-curl.log" &
+restart_stream=$!
+for ((attempt=0; attempt<30; attempt++)); do
+    if grep -q 'event: general.connected' "$out/redis-restart-stream.sse"; then break; fi
+    sleep 0.2
+done
+grep -q 'event: general.connected' "$out/redis-restart-stream.sse"
 docker compose restart redis
+restart_exit=0
+wait "$restart_stream" || restart_exit=$?
+echo "Active stream curl exit status after Redis restart: $restart_exit" > "$out/redis-restart.txt"
+if [[ $restart_exit -eq 28 ]]; then cleanup_failed=1; fi
 until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done
 run 10 after-redis-restart
 
