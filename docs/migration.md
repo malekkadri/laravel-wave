@@ -4,14 +4,14 @@ Test in a disposable copy of the application before switching packages. Save `co
 
 ## Install the pre-release candidate
 
-From a fresh Laravel application, while the branch is available on the fork:
+Check out the draft branch locally and run these commands from a fresh Laravel application:
 
 ~~~sh
-composer config repositories.wave-fork vcs https://github.com/malekkadri/laravel-wave
+composer config repositories.wave-local path /absolute/path/to/laravel-wave
 composer require malekkadri/laravel-wave:dev-feat/community-maintenance
 ~~~
 
-For a local test, register a path repository pointing to a checkout of `feat/community-maintenance` in place of the VCS repository. When migrating an existing app, remove the old package from the manifest with `composer remove qruto/laravel-wave --no-update` before adding the fork. Inspect the proposed lock file diff. Composer `replace` is intentionally omitted because transitive consumers must opt in explicitly.
+When migrating an existing app, remove the old package from the manifest with `composer remove qruto/laravel-wave --no-update` before adding the fork. Inspect the proposed lock file diff. Composer `replace` is intentionally omitted because transitive consumers must opt in explicitly.
 
 Upgrade Laravel 10 or 11 applications to Laravel 12 or 13 before switching packages. Composer blocks installing both package identities in the same application because they expose the same PHP classes.
 

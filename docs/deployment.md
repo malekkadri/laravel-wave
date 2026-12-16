@@ -28,6 +28,7 @@ SSE is a transport for application updates. Make UI state recoverable via an aut
 | Environment | Status |
 | --- | --- |
 | PhpRedis against stand-alone Redis | Exercises Redis-backed storage in the PHP suite |
-| Nginx/PHP-FPM, Apache, Docker, Kubernetes | Deployment targets pending end-to-end qualification |
-| Octane, RoadRunner, Swoole and FrankenPHP | Long-lived worker behavior pending qualification |
+| Nginx/PHP-FPM in Docker | Loopback delivery and reconnect verified through 100 clients. The live subscription cleanup check fails. |
+| Apache and Kubernetes | NOT VERIFIED |
+| Octane, RoadRunner, Swoole and FrankenPHP | NOT VERIFIED |
 | Valkey, Redis Cluster and managed Redis topology | Pending integration and operational testing |
