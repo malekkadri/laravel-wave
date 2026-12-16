@@ -17,6 +17,7 @@ jobs:
     env:
       WAVE_APP: ${{ github.workspace }}/build/qualification-app
       WAVE_FPM_WORKERS: '56'
+      WAVE_REQUIRE_PSS: 'yes'
       WAVE_LIFECYCLE_TESTS: 'no'
       WAVE_ENDURANCE: 'yes'
       COMPOSE_FILE: tools/qualification/compose.yml

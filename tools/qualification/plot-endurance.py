@@ -59,14 +59,16 @@ def main():
             continue
         sample = state_by_epoch[epoch]
         for row in rows:
-            by_pid[row["pid"], row["start_ticks"]].append((epoch, int(row["pss_kib"]) / 1024))
+            if row["pss_kib"].isdigit():
+                by_pid[row["pid"], row["start_ticks"]].append((epoch, int(row["pss_kib"]) / 1024))
+        pss = [int(row["pss_kib"]) for row in rows if row["pss_kib"].isdigit()]
         points.append({
             "epoch": epoch,
             "phase": sample["phase"],
             "active": int(sample["active"]),
             "redis": int(sample["redis_subscribers"]),
             "rss": sum(int(row["rss_kib"]) for row in rows) / 1024,
-            "pss": sum(int(row["pss_kib"]) for row in rows) / 1024,
+            "pss": sum(pss) / 1024 if len(pss) == len(rows) else None,
             "cgroup": int(sample["container_memory_bytes"]) / (1024 ** 2),
             "cpu": int(sample["container_cpu_usec"]),
         })
@@ -93,6 +95,8 @@ def main():
         axes[1].plot([relative(epoch) for epoch, _ in observations],
                      [value for _, value in observations], color="#215a77", alpha=0.18, linewidth=0.8)
     axes[1].set_ylabel("Per-process PSS (MiB)")
+    if not by_pid:
+        axes[1].text(0.5, 0.5, "PSS unavailable", transform=axes[1].transAxes, ha="center")
 
     axes[2].plot(minutes, [row["active"] for row in points], label="Active FPM workers")
     axes[2].plot(minutes, [row["redis"] for row in points], label="Redis subscribers", linestyle="--")
@@ -122,6 +126,7 @@ def main():
         values = [(epoch, value) for epoch, value in series if epoch in time_set]
         if len(values) > 1:
             persistent_deltas.append(stats(values)["median_delta_mib"])
+    pss_samples = [(row["epoch"], row["pss"]) for row in steady if row["pss"] is not None]
     summary = {
         "comparable_samples": len(steady),
         "comparable_seconds": stop - start,
@@ -129,7 +134,8 @@ def main():
         "persistent_processes": len(persistent),
         "median_process_pss_delta_mib": statistics.median(persistent_deltas) if persistent_deltas else None,
         "maximum_process_pss_delta_mib": max(persistent_deltas, default=None),
-        **{key: stats([(row["epoch"], row[key]) for row in steady]) for key in ("rss", "pss", "cgroup")},
+        "pss": stats(pss_samples) if len(pss_samples) >= 2 else None,
+        **{key: stats([(row["epoch"], row[key]) for row in steady]) for key in ("rss", "cgroup")},
     }
     (args.output / "fpm-endurance-summary.json").write_text(json.dumps(summary, indent=2) + "\n",
                                                          encoding="utf-8")

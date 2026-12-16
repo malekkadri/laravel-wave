@@ -2,6 +2,7 @@
 warmup_seconds=${WAVE_WARMUP_SECONDS:-900}
 sustained_seconds=${WAVE_SUSTAINED_SECONDS:-7200}
 endurance_clients=${WAVE_ENDURANCE_CLIENTS:-40}
+worker_budget=${WAVE_FPM_WORKERS:-110}
 phase=warmup
 phase_file="$out/endurance-phase.txt"
 phase_times="$out/endurance-phases.tsv"
@@ -19,20 +20,28 @@ git rev-parse HEAD > "$out/tested-commit.txt"
 printf '%s\n' "$phase" > "$phase_file"
 
 sample_endurance() {
-    local now phase_name redis_status fpm_status cgroup_stats
+    local now phase_name redis_status fpm_status cgroup_stats php_container pids
     now=$(date +%s)
     phase_name=$(<"$phase_file")
-    docker compose exec -T php sh -s "$now" "$phase_name" >> "$out/fpm-processes.tsv" <<'SH'
-for process in /proc/[0-9]*; do
-    read -r name < "$process/comm" 2>/dev/null || continue
-    [ "$name" = php-fpm ] || continue
-    awk -v epoch="$1" -v phase="$2" -v pid="${process##*/}" '
-        FNR == NR {start = $22; cpu = $14 + $15; next}
-        /^Rss:/ {rss = $2}
-        /^Pss:/ {pss = $2}
-        /^Private_Dirty:/ {dirty = $2}
-        END {if (rss != "") printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", epoch, phase, pid, start, cpu, rss, pss, dirty}
-    ' "$process/stat" "$process/smaps_rollup"
+    php_container=$(docker compose ps -q php)
+    mapfile -t pids < <(docker top "$php_container" -eo pid,comm | awk '$1 ~ /^[0-9]+$/ && $2 == "php-fpm" {print $1}')
+    ((${#pids[@]} >= worker_budget))
+    "${process_reader[@]}" bash -s "$now" "$phase_name" "${pids[@]}" >> "$out/fpm-processes.tsv" <<'SH'
+epoch=$1
+phase=$2
+shift 2
+for pid do
+    process=/proc/$pid
+    [[ -r "$process/stat" ]] || continue
+    read -r start cpu < <(awk '{print $22, $14 + $15}' "$process/stat")
+    rss=$(awk '/^VmRSS:/ {print $2}' "$process/status")
+    if [[ -z "$rss" ]]; then continue; fi
+    pss=NA
+    dirty=NA
+    if memory=$(awk '/^Pss:/ {pss=$2} /^Private_Dirty:/ {dirty=$2} END {if (pss != "") print pss, dirty}' "$process/smaps_rollup" 2>/dev/null) && [[ -n "$memory" ]]; then
+        read -r pss dirty <<< "$memory"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$epoch" "$phase" "$pid" "$start" "$cpu" "$rss" "$pss" "$dirty"
 done
 SH
     cgroup_stats=$(docker compose exec -T php sh -c 'cat /sys/fs/cgroup/memory.current; sed -n "s/^usage_usec //p" /sys/fs/cgroup/cpu.stat' | paste -sd '\t' -)
@@ -41,10 +50,24 @@ SH
     printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$phase_name" "$cgroup_stats" "$fpm_status" "$redis_status" >> "$out/endurance-samples.tsv"
 }
 
+# Use the runner's Linux PID namespace so FPM's user switch does not hide PSS.
+# Target only PIDs listed for the isolated PHP container.
+process_reader=()
+if sudo -n true 2>/dev/null; then
+    process_reader=(sudo -n)
+fi
+sample_endurance
+if [[ ${WAVE_REQUIRE_PSS:-no} == yes ]]; then
+    awk -F '\t' -v workers="$worker_budget" '
+        NR > 1 && $7 ~ /^[0-9]+$/ {measured++}
+        END {exit measured < workers}
+    ' "$out/fpm-processes.tsv"
+fi
+
 (
     while [[ $(<"$phase_file") != done ]]; do
-        sample_endurance
         sleep 30
+        sample_endurance
     done
 ) > "$out/endurance-sampler.log" 2>&1 &
 endurance_sampler=$!

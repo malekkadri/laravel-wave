@@ -40,7 +40,7 @@ To reproduce, create a disposable Laravel 13 checkout with `bash tools/qualifica
 
 The endurance fixture uses a fixed pool of 56 workers with `pm.max_requests=0`. It holds 40 simultaneous streams, publishes two Laravel broadcasts about every 1.5 seconds, and repeats roughly 90-second sessions with replay and full disconnect checks between sessions. After a 15-minute warm-up and two-hour sustained phase, it restarts only the isolated Redis container with an active stream and verifies recovery. The PHP-FPM process and pool stay up throughout.
 
-Use manual workflow dispatch or apply the `qualification:endurance` label to an approved PR when ready to benchmark its exact head. The workflow records the tested SHA in the artifact.
+Use manual workflow dispatch or apply the `qualification:endurance` label to an approved PR when ready to benchmark its exact head. The workflow records the tested SHA in the artifact. Run the local fixture on a Linux Docker host. The sampler uses that host's PHP container process IDs and uses passwordless sudo, where available, to read per-process PSS.
 
 ~~~sh
 app=/absolute/path/to/disposable-wave-app
