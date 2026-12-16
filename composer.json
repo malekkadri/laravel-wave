@@ -1,6 +1,6 @@
 {
-    "name": "qruto/laravel-wave",
-    "description": "Painless Laravel Broadcasting with SSE.",
+    "name": "malekkadri/laravel-wave",
+    "description": "Laravel broadcasting over Server-Sent Events, maintained as a community fork.",
     "keywords": [
         "qruto",
         "laravel",
@@ -12,17 +12,23 @@
         "realtime",
         "live-update"
     ],
-    "homepage": "https://github.com/qruto/laravel-wave",
+    "homepage": "https://github.com/malekkadri/laravel-wave",
     "license": "MIT",
     "support": {
-        "issues": "https://github.com/qruto/laravel-wave/issues",
-        "source": "https://github.com/qruto/laravel-wave"
+        "issues": "https://github.com/malekkadri/laravel-wave/issues",
+        "source": "https://github.com/malekkadri/laravel-wave",
+        "docs": "https://github.com/malekkadri/laravel-wave/blob/main/README.md"
     },
     "authors": [
         {
             "name": "Slava Razum",
             "email": "razum@qruto.to",
             "role": "Developer"
+        },
+        {
+            "name": "Malek Kadri",
+            "homepage": "https://github.com/malekkadri",
+            "role": "Maintainer"
         }
     ],
     "require": {
@@ -67,7 +73,7 @@
         "post-autoload-dump": "@php ./vendor/bin/testbench package:discover --ansi",
         "lint": "pint -v",
         "refactor": "rector --debug",
-        "test-coverage": "pest --coverage --colors=always",
+        "test-coverage": "pest --coverage --coverage-html=build/coverage --coverage-clover=build/logs/clover.xml --colors=always",
         "test:refactor": "rector --dry-run",
         "test:types": "phpstan analyse --ansi --memory-limit=-1",
         "test:unit": "pest --colors=always",
