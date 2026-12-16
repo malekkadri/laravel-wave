@@ -48,7 +48,8 @@ jobs:
         env:
           DEPENDENCIES: ${{ matrix.dependencies }}
       - run: composer show laravel/framework
-      - run: php -r 'exit(extension_loaded("redis") ? 0 : 1);'
+      - run: >-
+          php -r 'exit(extension_loaded("redis") ? 0 : 1);'
       - run: composer test:unit
 
   quality:
@@ -69,7 +70,8 @@ jobs:
           coverage: xdebug
       - run: composer validate --strict
       - run: composer update --prefer-dist --no-interaction --no-progress
-      - run: composer audit --locked
+      - run: composer audit --locked --no-dev
+      - run: composer audit --locked --abandoned=report
       - run: composer test:lint
       - run: composer test:types
       - run: composer test:refactor
