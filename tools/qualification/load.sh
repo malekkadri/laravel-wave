@@ -143,19 +143,25 @@ fi
 
 run() {
     local clients=$1 label=$2 baseline expected observed probe i bench
-    local attempts=100 startup_ms=25000
+    local attempts=100 startup_ms=25000 connect_batch=$clients
     if ((clients > 500)); then
         attempts=300
         startup_ms=75000
+        connect_batch=100
     fi
     baseline=$(subscriber_ids)
     expected=$((clients + $(grep -c . <<< "$baseline" || true)))
     snapshot "$label before"
     probe="$out/$label.ready"
     rm -f -- "$probe"
-    WAVE_BENCH_STARTUP_MS=$startup_ms WAVE_BENCH_PROBE_FILE="$probe" node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" "${WAVE_BENCH_EVENTS:-50}" | tee "$out/$label.json" &
+    WAVE_BENCH_STARTUP_MS=$startup_ms WAVE_BENCH_CONNECT_BATCH=$connect_batch WAVE_BENCH_PROBE_FILE="$probe" \
+        node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" "${WAVE_BENCH_EVENTS:-50}" | tee "$out/$label.json" &
     bench=$!
     for ((i=0; i<attempts; i++)); do
+        if ! kill -0 "$bench" 2>/dev/null; then
+            wait "$bench"
+            return 1
+        fi
         if [[ -f $probe ]]; then
             observed=$(subscriber_ids | wc -l)
             if ((observed == expected)); then break; fi

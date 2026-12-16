@@ -27,9 +27,11 @@ const initialUsage = process.cpuUsage();
 const rounds = Number(process.env.WAVE_BENCH_ROUNDS ?? 1);
 const pauseMs = Number(process.env.WAVE_BENCH_PAUSE_MS ?? 0);
 const startupMs = Number(process.env.WAVE_BENCH_STARTUP_MS ?? 25000);
+const connectBatch = Number(process.env.WAVE_BENCH_CONNECT_BATCH ?? clients);
 if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(pauseMs) || pauseMs < 0
-    || !Number.isSafeInteger(startupMs) || startupMs < 1) {
-    throw new Error('Rounds and startup milliseconds must be positive. Pause milliseconds must be non-negative.');
+    || !Number.isSafeInteger(startupMs) || startupMs < 1
+    || !Number.isSafeInteger(connectBatch) || connectBatch < 1) {
+    throw new Error('Rounds, startup milliseconds and connection batch must be positive. Pause milliseconds must be non-negative.');
 }
 const deadline = AbortSignal.timeout(startupMs + rounds * (pauseMs + 2000));
 
@@ -95,8 +97,12 @@ async function waitUntil(condition) {
 }
 
 try {
-    const streams = Array.from({ length: clients }, () => open());
-    await Promise.all(streams.map((stream) => stream.ready));
+    const streams = [];
+    while (streams.length < clients) {
+        const batch = Array.from({ length: Math.min(connectBatch, clients - streams.length) }, () => open());
+        await Promise.all(batch.map((stream) => stream.ready));
+        streams.push(...batch);
+    }
     const probe = process.env.WAVE_BENCH_PROBE_FILE;
     if (probe) {
         await writeFile(probe, '');
