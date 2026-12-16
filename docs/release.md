@@ -2,6 +2,8 @@
 
 Proposed first release **0.11.0**. It follows upstream `0.10.1` with added supported combinations and a backward-compatible public namespace. Re-evaluate the proposed version if hardening requires clients to change. Historical upstream tags remain intact.
 
+**Status: NOT READY.** Supported-version CI passes, while legacy dependency jobs surface advisory blocks. The coordinated security work and several deployment and lifecycle tests remain release gates.
+
 ## Draft release notes
 
 - Adds Laravel 13 package and test tooling support, based on Balazs Sebesteny’s contribution [#91](https://github.com/qruto/laravel-wave/pull/91).
