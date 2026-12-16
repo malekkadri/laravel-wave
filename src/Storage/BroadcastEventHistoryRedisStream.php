@@ -3,7 +3,7 @@
 namespace Qruto\Wave\Storage;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
-use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\Connections\Connection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Redis;
@@ -15,13 +15,16 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
 {
     protected int $lifetime;
 
-    /** @var PhpRedisConnection|PredisConnection */
-    private $db;
+    private ?Connection $db = null;
 
     public function __construct(ConfigRepository $config)
     {
-        $this->db = Redis::connection(config('broadcasting.connections.redis.connection'));
         $this->lifetime = $config->get('wave.resume_lifetime', 60);
+    }
+
+    private function connection(): Connection
+    {
+        return $this->db ??= Redis::connection(config('broadcasting.connections.redis.connection'));
     }
 
     public function getEventsFrom(string $id): Collection
@@ -29,7 +32,7 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
         [$timestamp, $sequence] = explode('-', $id);
         $sequence = (int) $sequence + 1;
 
-        return collect($this->db->xRange(
+        return collect($this->connection()->xRange(
             'broadcasted_events',
             $timestamp.'-'.$sequence,
             '+'
@@ -47,7 +50,7 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
 
     public function lastEventTimestamp(): int
     {
-        $keys = array_keys($this->db->xRevRange(
+        $keys = array_keys($this->connection()->xRevRange(
             'broadcasted_events',
             '-',
             '+',
@@ -67,11 +70,11 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
             JSON_THROW_ON_ERROR
         );
 
-        if ($this->db instanceof PredisConnection) {
+        if ($this->connection() instanceof PredisConnection) {
             // @phpstan-ignore argument.type
-            $id = $this->db->xAdd('broadcasted_events', $eventData, '*'); // @phpstan-ignore argument.type
+            $id = $this->connection()->xAdd('broadcasted_events', $eventData, '*'); // @phpstan-ignore argument.type
         } else {
-            $id = $this->db->xAdd('broadcasted_events', '*', $eventData);
+            $id = $this->connection()->xAdd('broadcasted_events', '*', $eventData);
         }
 
         $event->id = $id;
@@ -85,7 +88,7 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
         $thresholdTimestamp = now()->subSeconds($this->lifetime)->getPreciseTimestamp(3);
 
         // Fetch all events up to the threshold
-        $oldEvents = $this->db->xRange(
+        $oldEvents = $this->connection()->xRange(
             'broadcasted_events',
             '-',
             $thresholdTimestamp.'-0'
@@ -95,6 +98,6 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
             return;
         }
 
-        $this->db->xDel('broadcasted_events', array_keys($oldEvents));
+        $this->connection()->xDel('broadcasted_events', array_keys($oldEvents));
     }
 }
