@@ -1,7 +1,7 @@
 
 # Distribution repository decision
 
-The canonical fork retains the upstream commit history. The 14 historical tags are present in the local checkout and the upstream remote. The GitHub fork currently advertises no tag refs. The recommended Packagist source is a second repository with the exact approved commit history and only maintained release tags. Creation and publication require approval.
+The canonical development repository is [malekkadri/laravel-wave](https://github.com/malekkadri/laravel-wave). It retains the upstream commit history and hosts documentation, issues and contributions. The planned Packagist source is `malekkadri/laravel-wave-dist`. It will expose only the approved release branch and maintained release tags, with the same commit ancestry and original authorship. The 14 historical tag objects are recorded in [the ref manifest](../tools/release/upstream-tags.tsv). The local checkout and upstream contain them. Restoring those exact refs to the canonical GitHub fork is part of the approval checklist.
 
 ## Evidence
 
@@ -24,11 +24,20 @@ OpenSpout lists releases from v3.4.0 under its fork identity, and the OpenSearch
 
 ## After approval
 
-1. Create an empty distribution repository. Protect `main` after the first approved synchronization if the hosting service requires the branch to exist first. The canonical fork remains the development and issue repository. Disable tag mirroring and automated publishing.
-2. Review security readiness, test results, and exact release manifest. Approve a specific commit on canonical `main` and create the approved annotated tag there.
-3. Use `WAVE_RELEASE_VERSION=0.11.0 bash tools/release/sync-distribution.sh CANONICAL_URL DISTRIBUTION_URL APPROVED_SHA` for a dry run. The helper verifies the canonical head and matching tag, refuses unexpected tag formats on the destination, and pushes specific refs only. Perform the same invocation with `WAVE_PUBLISH_APPROVED=yes` after explicit approval. Confirm destination `main` and the tag both resolve to the approved commit. Compare upstream tag refs with the recorded list.
-4. Validate the actual archive manifest, publish from the distribution URL only after approval, and check the Packagist package page plus P2 metadata before any announcement. Verify only maintained stable versions are offered, the source and dist commit references match, and a clean registry install resolves 0.11.0. Record the immutable source and dist references. See [Packagist publication guidance](https://packagist.org/about#how-to-submit-packages).
+1. Run the historical ref helper in dry-run mode. After approval, use its explicit 14-ref push to restore the canonical archive. Compare tag object IDs against the recorded manifest.
+2. Create an empty distribution repository. Disable tag mirroring and automated publication. Protect `main` after the first approved synchronization if the hosting service requires the branch to exist before protection.
+3. Review security readiness, test results, and exact release manifest. Approve a specific commit on canonical `main` and create the approved annotated tag there.
+4. Dry-run the sync helper. It requires the exact canonical head, an annotated release tag on that commit, valid package metadata and matching existing distribution tags. It refuses extra distribution branches and historical tags. After approval, run the same explicit atomic ref push. Confirm destination `main` and the peeled tag both resolve to the approved commit.
+5. Verify the downloadable archive and source tree. After submission approval, check the Packagist package page and Composer P2 metadata before any announcement. Confirm that the intended stable versions are listed, that source and dist both reference the approved commit, and that clean Laravel 12 and 13 installs resolve 0.11.0. [Packagist publication guidance](https://packagist.org/about#how-to-submit-packages)
+
+[Exact approval and publication commands](release.md#publication-commands)
 
 ## Packagist support request draft
 
-We maintain a Laravel package fork whose historical Git tags have the original vendor name in composer.json. Composer VCS discovery lists those tags under the fork's new identity. Does public Packagist support excluding an explicit set of tags at initial submission and on subsequent crawls? If it does, can that configuration be validated before the first public index? We are considering a separate distribution repository with the complete ancestry of the approved commit and only maintained tags. Please confirm whether that is the recommended setup and whether its source and dist references should both use the distribution URL.
+**Subject** Pre-submission confirmation for maintained tags in a Laravel Wave fork
+
+We plan to register `malekkadri/laravel-wave` on public Packagist. The canonical development repository will retain 14 upstream tags whose manifests use the original vendor name. Our isolated Composer reproduction discovered old versions under the fork identity when both tag sets were visible.
+
+We plan to submit `https://github.com/malekkadri/laravel-wave-dist`, an empty repository we will populate with the unchanged approved commit and ancestry, one branch named `main`, and only approved maintained tags. For the first release, the only stable tag will be `0.11.0`. Can you confirm that public Packagist will discover tags from that repository and that the P2 source and dist references should both identify its exact release commit? Does public Packagist support a pre-submission tag exclusion and a way to confirm the filtered set before the first crawl?
+
+We have not submitted the package. We can share a small local reproduction if useful.

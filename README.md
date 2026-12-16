@@ -74,7 +74,7 @@ Publish defaults with `php artisan vendor:publish --tag=wave-config`. The stream
 Reserve capacity for long-lived requests and Redis subscriptions. Use `php artisan sse:ping --interval=30` under a supervisor when you need independent periodic pings. Configure proxy buffering and timeouts for SSE and size the worker pool for both open streams and ordinary requests.
 
 - [Deployment, scaling and troubleshooting](docs/deployment.md)
-- [SSE benchmark and local smoke result](docs/benchmark.md)
+- [SSE benchmarks and PHP-FPM qualification](docs/benchmark.md)
 - [Laravel, Vue, React, dashboards and notifications](docs/integrations.md)
 - [Migration and rollback](docs/migration.md)
 - [Verification and release checklist](docs/release.md)

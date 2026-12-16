@@ -22,3 +22,4 @@
 /tools export-ignore
 
 *.sh text eol=lf
+/tools/release/upstream-tags.tsv text eol=lf
