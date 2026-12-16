@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { access, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -94,7 +95,20 @@ async function waitUntil(condition) {
 try {
     const streams = Array.from({ length: clients }, () => open());
     await Promise.all(streams.map((stream) => stream.ready));
-    await delay(300);
+    const probe = process.env.WAVE_BENCH_PROBE_FILE;
+    if (probe) {
+        await writeFile(probe, '');
+        let pending = true;
+        while (pending) {
+            await delay(100, undefined, { signal: deadline });
+            pending = await access(probe).then(() => true, (error) => {
+                if (error.code === 'ENOENT') return false;
+                throw error;
+            });
+        }
+    } else {
+        await delay(300);
+    }
     const started = performance.now();
     for (let round = 0; round < rounds; round++) {
         await publish(round * events, events);

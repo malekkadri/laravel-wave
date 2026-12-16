@@ -142,13 +142,29 @@ if [[ "${WAVE_LIFECYCLE_TESTS:-yes}" == yes ]]; then
 fi
 
 run() {
-    local clients=$1 label=$2 baseline
+    local clients=$1 label=$2 baseline expected observed probe i bench
     baseline=$(subscriber_ids)
+    expected=$((clients + $(grep -c . <<< "$baseline" || true)))
     snapshot "$label before"
-    node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json" &
-    local bench=$!
-    sleep 0.4
-    snapshot "$label during"
+    probe="$out/$label.ready"
+    rm -f -- "$probe"
+    WAVE_BENCH_PROBE_FILE="$probe" node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json" &
+    bench=$!
+    for ((i=0; i<100; i++)); do
+        if [[ -f $probe ]]; then
+            observed=$(subscriber_ids | wc -l)
+            if ((observed == expected)); then break; fi
+        fi
+        sleep 0.2
+    done
+    if ((i == 100)); then
+        snapshot "$label failed readiness"
+        wait "$bench" || true
+        return 1
+    fi
+    snapshot "$label all clients subscribed"
+    docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.PIDs}}' $(docker compose ps -q) > "$out/$label-ready-resources.txt"
+    rm -- "$probe"
     wait "$bench"
     assert_baseline "$baseline" "$label" 15 yes
 }
@@ -159,6 +175,10 @@ done
 WAVE_BENCH_ROUNDS=8 WAVE_BENCH_PAUSE_MS=4000 run 10 sustained-10
 
 if [[ "${WAVE_LIFECYCLE_TESTS:-yes}" != yes ]]; then exit 0; fi
+
+for cycle in 1 2 3; do
+    run 10 "churn-10-$cycle"
+done
 
 baseline=$(subscriber_ids)
 curl -fsSN --max-time 20 http://127.0.0.1:8123/wave > "$out/redis-restart-stream.sse" 2> "$out/redis-restart-curl.log" &
