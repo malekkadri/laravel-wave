@@ -2,9 +2,14 @@
 
 All notable changes to `laravel-wave` will be documented in this file.
 
-## [Unreleased](https://github.com/qruto/laravel-wave/compare/0.10.1...main)
+## [Unreleased](https://github.com/malekkadri/laravel-wave/compare/0.10.1...feat/community-maintenance)
 
-- Laravel 13 support
+- Prepare the independent `malekkadri/laravel-wave` Composer package.
+- Defer Redis I/O until storage use ([#89](https://github.com/qruto/laravel-wave/issues/89)).
+- Add an optional route domain ([#85](https://github.com/qruto/laravel-wave/pull/85), @hello-liang-shan).
+- Use portable SSE framing and normalize ping timestamps.
+- Install the upstream connector with a compatible Echo peer.
+- Laravel 13 support ([#91](https://github.com/qruto/laravel-wave/pull/91), @sebestenyb).
 - published `broadcasting` configuration now contains Laravel 13 `mercure` connection
 - drop abandoned `pestphp/pest-plugin-watch` dev dependency, allowing Pest 4 (required by Laravel 13 testbench)
 - drop coverage report section from `phpunit.xml.dist`, PHPUnit 12 refuses to run it without a coverage driver

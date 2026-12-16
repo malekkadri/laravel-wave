@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose an improvement to Laravel Wave
+labels: [enhancement]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What workflow needs improvement?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Proposed outcome and compatibility implications
+    validations:
+      required: true
