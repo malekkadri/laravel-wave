@@ -49,7 +49,7 @@ jobs:
         with:
           node-version: '24'
       - run: bash tools/qualification/install.sh 13 "$WAVE_APP"
-      - run: bash tools/qualification/load.sh
+      - run: bash tools/qualification/diagnose.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
