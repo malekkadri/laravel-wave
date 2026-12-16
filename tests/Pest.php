@@ -51,7 +51,7 @@ function waveConnection(?Authenticatable $user = null, ?string $lastEventId = nu
 
         public $response;
 
-        /** @var \Illuminate\Support\Collection */
+        /** @var Collection */
         private $sentEvents;
 
         public function __construct(public ?Authenticatable $user, public ?string $lastEventId)

@@ -104,6 +104,10 @@ class RedisConnectionMock extends RedisMock implements Connection, Factory
 
     public function command($method, array $parameters = [])
     {
+        if ($method === 'eval') {
+            return $this->eval(...$parameters);
+        }
+
         return $this;
     }
 

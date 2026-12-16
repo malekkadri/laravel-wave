@@ -4,6 +4,7 @@ namespace Qruto\Wave\Storage;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Redis\Connections\Connection;
+use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\BroadcastingUserIdentifier;
 
@@ -55,7 +56,7 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
             return firstJoin and 1 or 0
         LUA;
 
-        return $this->connection()->eval(
+        return $this->evaluate(
             $luaScript,
             3,
             $usersHashKey, $socketsSetKey, $userChannelsKey,
@@ -82,7 +83,7 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
             return 0
         LUA;
 
-        return $this->connection()->eval(
+        return $this->evaluate(
             $luaScript,
             3,
             $socketsSetKey, $usersHashKey, $userChannelsKey,
@@ -96,6 +97,17 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
             ->map(fn ($userInfo) => $this->unserialize($userInfo))
             ->values()
             ->toArray();
+    }
+
+    private function evaluate(string $script, int $keyCount, string ...$arguments): bool
+    {
+        $connection = $this->connection();
+
+        if ($connection instanceof PhpRedisConnection) {
+            return (bool) $connection->eval($script, $keyCount, ...$arguments);
+        }
+
+        return (bool) $connection->command('eval', [$script, $keyCount, ...$arguments]);
     }
 
     public function removeConnection(Authenticatable $user, string $connectionId): array
