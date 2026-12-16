@@ -21,7 +21,7 @@ class BroadcastingEvent
             sprintf('%s.%s', $this->channel, $this->name),
             is_array($this->data) ? json_encode($this->data, JSON_THROW_ON_ERROR) : $this->data,
             $this->id,
-            config('wave.retry', null),
+            config('wave.retry'),
         ))();
     }
 
@@ -30,8 +30,8 @@ class BroadcastingEvent
         return new self(
             channel: $attributes['channel'] ?? fake()->word,
             name: $attributes['event'] ?? fake()->word,
-            id: null,
             data: $attributes['data'] ?? ['message' => fake()->sentence],
+            id: null,
             socket: $attributes['socket'] ?? fake()->randomNumber(6, true).'.'.fake()->randomNumber(6, true),
         );
     }

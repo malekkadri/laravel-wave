@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Qruto\Wave\Events;
 
 use Illuminate\Broadcasting\Channel;
@@ -17,8 +19,6 @@ class PresenceChannelJoinEvent implements ShouldBroadcast
 
     /**
      * Create a new event instance.
-     *
-     * @return void
      */
     public function __construct(
         public $userKey,
