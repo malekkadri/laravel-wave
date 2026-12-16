@@ -3,6 +3,7 @@
 namespace Qruto\Wave;
 
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\Event;
 use Qruto\Wave\Console\Commands\BroadcastingInstallCommand;
 use Qruto\Wave\Console\Commands\ConfigPublishCommand;
@@ -40,11 +41,27 @@ class WaveServiceProvider extends PackageServiceProvider
         }
     }
 
+    /** @return void */
     public function registeringPackage()
     {
         $redisConnectionName = config('broadcasting.connections.redis.connection');
 
-        config()->set("database.redis.$redisConnectionName-subscription", config("database.redis.$redisConnectionName"));
+        $subscription = config("database.redis.$redisConnectionName");
+        if (is_array($subscription) || is_string($subscription)) {
+            $subscription = (new ConfigurationUrlParser)->parseConfiguration($subscription);
+            $idleTimeout = max(1, config()->integer('wave.subscription_idle_timeout', 45));
+            $limits = [
+                'persistent' => false,
+                'read_timeout' => $idleTimeout,
+                'read_write_timeout' => $idleTimeout,
+            ];
+            $subscription = array_replace($subscription, $limits);
+
+            // PhpRedis applies connection options after global options and URL fields.
+            $subscription['options'] = array_replace($subscription['options'] ?? [], $limits);
+        }
+
+        config()->set("database.redis.$redisConnectionName-subscription", $subscription);
 
         $this->app->bind(BroadcastEventHistory::class, BroadcastEventHistoryRedisStream::class);
         $this->app->bind(PresenceChannelEvent::class, PresenceChannelEventHandler::class);
@@ -55,6 +72,7 @@ class WaveServiceProvider extends PackageServiceProvider
         $this->app->bind(PresenceChannelUsersRepository::class, PresenceChannelUsersRedisRepository::class);
     }
 
+    /** @return void */
     public function bootingPackage()
     {
         Event::listen(

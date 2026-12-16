@@ -3,40 +3,37 @@
 namespace Qruto\Wave\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Sleep;
 use Qruto\Wave\Events\SsePingEvent;
 
 class SsePingCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
+    /** @var string */
     protected $signature = 'sse:ping {--interval= : interval in seconds}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
+    /** @var string */
     protected $description = 'Ping server sent event connections';
 
+    /** @return int */
     public function handle()
     {
-        $interval = (int) $this->option('interval');
+        $interval = filter_var($this->option('interval') ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
 
-        if ($interval !== 0) {
-            while (true) {
-                event(new SsePingEvent);
+        if ($interval === false) {
+            $this->components->error('The ping interval must be a non-negative integer.');
 
-                $this->components->twoColumnDetail('<fg=gray>'.now().'</> SSE Wave Connections', '<fg=green;options=bold>PINGED</>');
+            return self::INVALID;
+        }
 
-                sleep($interval);
-            }
-        } else {
+        do {
+            event(new SsePingEvent);
             $this->components->twoColumnDetail('<fg=gray>'.now().'</> SSE Wave Connections', '<fg=green;options=bold>PINGED</>');
 
-            event(new SsePingEvent);
-        }
+            if ($interval === 0) {
+                return self::SUCCESS;
+            }
+
+            Sleep::sleep($interval);
+        } while (true);
     }
 }

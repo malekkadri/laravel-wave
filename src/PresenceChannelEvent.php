@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Qruto\Wave;
 
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -13,5 +15,6 @@ interface PresenceChannelEvent
 
     public function fromPresenceChannel(BroadcastingEvent $event): bool;
 
+    /** @return void */
     public function formatLeaveEventForSending(BroadcastingEvent $event);
 }

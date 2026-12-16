@@ -15,7 +15,7 @@ class PingConnections
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -36,6 +36,6 @@ class PingConnections
             return true;
         }
 
-        return now()->getTimestamp() - $this->eventHistory->lastEventTimestamp() > config('wave.ping.frequency', 30);
+        return now()->getTimestamp() - intdiv($this->eventHistory->lastEventTimestamp(), 1000) > config('wave.ping.frequency', 30);
     }
 }

@@ -8,6 +8,7 @@ use function Qruto\Wave\laravel11OrHigher;
 it(
     'completely installs all required assets for broadcasting in default scenario',
     function () {
+        File::partialMock();
         File::shouldReceive('copy')
             ->once()
             ->withArgs(
@@ -41,7 +42,7 @@ it(
             ]);
 
         Process::fake([
-            'npm install --save-dev laravel-echo laravel-wave && npm run build' => Process::result(),
+            'npm install --save-dev "laravel-echo@^1.15.3" "laravel-wave@^0.8.1" && npm run build' => Process::result(),
         ]);
 
         $this->artisan('install:broadcasting')

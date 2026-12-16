@@ -8,6 +8,10 @@ use Qruto\Wave\Storage\BroadcastingEvent;
 
 class EventFactory
 {
+    /**
+     * @param  string|array{event: string, data: array<string, mixed>}  $message
+     * @return BroadcastingEvent
+     */
     public static function fromRedisMessage(string|array $message, string $channel)
     {
         ['event' => $event, 'data' => $data] = is_array($message) ?
@@ -40,6 +44,12 @@ class EventFactory
         );
     }
 
+    /**
+     * @param  array<int, string>  $channels
+     * @param  string  $event
+     * @param  array<string, mixed>  $payload
+     * @return list<BroadcastingEvent>
+     */
     public static function fromBroadcastEvent(array $channels, $event, array &$payload = [])
     {
         $events = [];
@@ -50,7 +60,7 @@ class EventFactory
                 $event,
                 $payload,
                 null,
-                $payload['socket'],
+                $payload['socket'] ?? null,
             );
         }
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Qruto\Wave\Console\Commands;
 
 use Qruto\Wave\WaveServiceProvider;
@@ -34,10 +36,10 @@ class ServeCommand extends \Illuminate\Foundation\Console\ServeCommand
             if (confirm('Do you want to save preferable amount to the .env file?', false)) {
                 $file = base_path('.env');
 
-                if (file_exists($file)) {
+                if (is_file($file) && ($contents = file_get_contents($file)) !== false) {
                     file_put_contents(
                         $file,
-                        (str_ends_with(file_get_contents($file), PHP_EOL) ? '' : PHP_EOL).
+                        (str_ends_with($contents, PHP_EOL) ? '' : PHP_EOL).
                         PHP_EOL."PHP_CLI_SERVER_WORKERS=$workersAmount".PHP_EOL,
                         FILE_APPEND
                     );

@@ -1,0 +1,16 @@
+{
+  "name": "wave-echo-integration-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test integration.test.mjs",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --module esnext --moduleResolution bundler types.ts",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "laravel-echo": "^1.15.3",
+    "laravel-wave": "^0.8.1",
+    "typescript": "^5.9.3"
+  }
+}

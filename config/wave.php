@@ -16,6 +16,9 @@ return [
     */
     'resume_lifetime' => 60,
 
+    // Reconnect an idle stream when no Redis message arrives within this many seconds.
+    'subscription_idle_timeout' => 45,
+
     /*
     |--------------------------------------------------------------------------
     | Reconnection Time
@@ -64,6 +67,7 @@ return [
     |
     */
     'path' => 'wave',
+    'domain' => null,
 
     /*
      |--------------------------------------------------------------------------

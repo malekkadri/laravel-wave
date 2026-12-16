@@ -1,62 +1,110 @@
-name: tests
+name: CI
 
 on:
   push:
-    branches: [ main ]
-    paths:
-      - '**.php'
-      - '.github/workflows/tests.yml'
-      - 'phpunit.xml.dist'
-      - 'composer.json'
-      - 'composer.lock'
+    branches: [main, 'feat/**']
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
+  php:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }} / ${{ matrix.dependencies }}
+    runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        os: [ ubuntu-latest ]
-        php: [ 8.4, 8.3, 8.2 ]
-        laravel: [ 10, 11, 12 ]
-        stability: [ prefer-lowest, prefer-stable ]
-        exclude:
-          - laravel: 10
-            php: 8.4
-
+        php: ['8.3', '8.4', '8.5']
+        laravel: ['12', '13']
+        dependencies: [prefer-stable, prefer-lowest]
+        include:
+          - {php: '8.2', laravel: '12', dependencies: prefer-stable}
+          - {php: '8.2', laravel: '12', dependencies: prefer-lowest}
     services:
       redis:
-        image: redis
-        ports:
-          - 6379:6379
-
-    name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
-
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
+          extensions: redis, pdo_sqlite
           coverage: none
+      - run: composer require "illuminate/contracts:^$LARAVEL" --no-update --no-interaction
+        env:
+          LARAVEL: ${{ matrix.laravel }}
+      - run: composer update "--$DEPENDENCIES" --prefer-dist --no-interaction --no-progress
+        env:
+          DEPENDENCIES: ${{ matrix.dependencies }}
+      - run: composer show laravel/framework
+      - run: composer audit --locked --abandoned=report
+      - run: >-
+          php -r 'exit(extension_loaded("redis") ? 0 : 1);'
+      - run: composer test:unit
 
-      - name: Setup problem matchers
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          extensions: redis, pdo_sqlite
+          coverage: xdebug
+      - run: composer validate --strict
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: composer audit --locked --no-dev
+      - run: composer audit --locked --abandoned=report
+      - run: composer test:lint
+      - run: composer test:types
+      - run: composer test:refactor
+      - run: composer test-coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: php-coverage
+          path: build/
+          if-no-files-found: error
+      - name: Verify isolated release refs
+        run: bash tools/release/check-inherited-tags.sh
+      - name: Verify source archive
         run: |
-          echo "::add-matcher::${{ runner.tool_cache }}/php.json"
-          echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+          mkdir -p build/archive
+          composer archive --format=tar --dir=build/archive
+          tar -tf build/archive/*.tar > build/archive/contents
+          for file in composer.json LICENSE.md src/WaveServiceProvider.php routes/routes.php config/wave.php stubs/echo-js.stub; do
+            grep -Fx "$file" build/archive/contents
+          done
 
-      - name: Install dependencies
-        run: |
-          composer require "illuminate/contracts=^${{ matrix.laravel }}" --no-update
-          composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
-
-      - name: List Installed Dependencies
-        run: composer show -D
-
-      - name: Execute tests
-        run: composer test:unit
+  javascript:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/client
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/client/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit

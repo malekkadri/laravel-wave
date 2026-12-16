@@ -1,496 +1,86 @@
-> [!IMPORTANT]
-> ## ⚠️ Looking for a new maintainer
->
-> I still love this package and don't want to abandon it — I'm looking for someone
-> to take care of it.
->
-> **Wave** is still useful, still a good fit for Laravel. It just needs someone who
-> wants to take it further. The same goes for its sibling — [🌿 **Flora**](https://github.com/qruto/laravel-flora),
-> the `install` & `update` artisan commands.
->
-> If you can find a place for it in your heart, [open an issue](https://github.com/qruto/laravel-wave/issues/new)
-> or reach out to [@slavarazum](https://github.com/slavarazum) ♥️
+# Laravel Wave
 
-<p align="center">
-    <picture>
-        <source 
-            width="350" 
-            media="(prefers-color-scheme: dark)"
-            srcset="https://github.com/qruto/laravel-wave/raw/HEAD/art/logo-dark.png"
-        >
-        <source
-            width="350"
-            media="(prefers-color-scheme: light)"
-            srcset="https://github.com/qruto/laravel-wave/raw/HEAD/art/logo-light.png"
-        >
-        <img
-            alt="Laravel Wave Logo"
-            src="https://github.com/qruto/laravel-wave/raw/HEAD/art/logo-light.png"
-            width="350"
-        >
-    </picture>
-</p>
+Broadcast Laravel events to browsers over Server-Sent Events (SSE). Wave uses Laravel’s Redis broadcaster, Laravel channel policies, and a Redis Stream for short reconnect replay. This is an independent community fork of [Slava Razum’s Laravel Wave](https://github.com/qruto/laravel-wave).
 
-<p align="center">Bring <strong>live</strong> to your application</p>
+- Public, private and presence channels through Laravel Echo
+- One stream per Echo connector, with browser-side event dispatch
+- Redis-backed replay and configurable pings
 
-<p align="center">
-    <a href="https://github.com/qruto/laravel-wave/actions/workflows/tests.yml"><img src="https://github.com/qruto/laravel-wave/actions/workflows/tests.yml/badge.svg" alt="Build Status"></a>
-    <a href="https://github.com/qruto/laravel-wave/actions/workflows/styles.yml"><img src="https://github.com/qruto/laravel-wave/actions/workflows/styles.yml/badge.svg" alt="Styles check"></a>
-    <a href="https://github.com/qruto/laravel-wave/actions/workflows/types.yml"><img src="https://github.com/qruto/laravel-wave/actions/workflows/types.yml/badge.svg" alt="Types check"></a>
-    <a href="https://github.com/qruto/laravel-wave/actions/workflows/refactor.yml"><img src="https://github.com/qruto/laravel-wave/actions/workflows/refactor.yml/badge.svg" alt="Refactor code"></a>
-    <a href="https://packagist.org/packages/qruto/laravel-wave"><img src="https://img.shields.io/packagist/dt/qruto/laravel-wave" alt="Total Downloads"></a>
-    <a href="https://packagist.org/packages/qruto/laravel-wave"><img src="https://img.shields.io/packagist/v/qruto/laravel-wave" alt="Latest Stable Version"></a>
-</p>
+## Compatibility and installation
 
-<p align="center">
-    <picture>
-        <source 
-            media="(prefers-color-scheme: dark)"
-            srcset="https://github.com/qruto/laravel-wave/raw/HEAD/art/connection-demo-dark.png"
-        >
-        <source 
-            media="(prefers-color-scheme: light)" 
-            srcset="https://github.com/qruto/laravel-wave/raw/HEAD/art/connection-demo-light.png"
-        >
-        <img
-            alt="Laravel Wave Demo"
-            src="https://github.com/qruto/laravel-wave/raw/HEAD/art/connection-demo-light.png"
-            width="400"
-        >
-    </picture>
-</p>
+The fork targets Laravel 12 on PHP 8.2–8.5 and Laravel 13 on PHP 8.3–8.5. Laravel 10 and 11 are outside the supported range for the first release. See the [compatibility record](docs/compatibility.md) for the tested combinations.
 
-# Introduction
+Use the [pre-release Composer procedure](docs/migration.md) to install from the fork or a local checkout. The original `qruto/laravel-wave` distribution and the upstream npm package are maintained separately.
 
-Unlock the power of
-Laravel's [broadcasting system](https://laravel.com/docs/master/broadcasting)
-with **Wave**. Imagine that real-time server broadcasting is possible over
-native HTTP without any ~WebSockets~ setup.
-Meet the
-**[Server-sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)** 🛜
-Works seamlessly with Laravel's default `redis` broadcasting driver and
-supports [Laravel Echo](https://github.com/laravel/echo).
+## Quick start
 
-Experience it live with our [demo streaming tweets](https://wave.qruto.dev) 🐤.
+Configure the Redis connection in `config/database.php`, enable the Redis broadcaster, and run a queue worker for queued broadcasts.
 
-> Server-Sent Events (**SSE**) is specially tuned for real-time server-to-client
-> communication.
+~~~dotenv
+BROADCAST_CONNECTION=redis
+REDIS_CLIENT=phpredis
+~~~
 
-_Compatible
-with_ [<img width="150" src="https://raw.githubusercontent.com/laravel/echo/master/art/logo.svg" />](https://laravel.com/docs/11.x/broadcasting)
-[<img width="150" src="https://raw.githubusercontent.com/laravel/octane/2.x/art/logo.svg" />](https://laravel.com/docs/11.x/octane)
-[<img src="https://herd.laravel.com/images/appicon.png" width="40" />](https://herd.laravel.com)
+Verify the active setting with `php artisan config:show broadcasting`. Run `php artisan install:broadcasting`. For a manual setup, run `php artisan config:publish broadcasting` and ensure the published configuration includes the Redis connection. Then install the upstream connector and its Echo peer and add the following to your application entry point.
 
-## 🌟 Key Features
+~~~sh
+npm install --save-dev 'laravel-echo@^1.15.3' 'laravel-wave@^0.8.1'
+~~~
 
-**⚡ Works with native Redis Driver**: Wave seamlessly integrates with Laravel's
-default `redis` broadcasting driver, ensuring efficient real-time data transfer.
-
-**🔄 Resume From Last**: Connection drops? No problem! Wave intelligently resumes
-the event stream from the last event, ensuring no crucial data is lost in
-transit.
-
-**🟢 Live Models**: With a simple interface that respects Laravel's native
-conventions
-for [Model Events Broadcasting](https://laravel.com/docs/master/broadcasting#model-broadcasting)
-and [Broadcast Notifications](https://laravel.com/docs/master/notifications#broadcast-notifications),
-Wave turbocharges your application with real-time updates.e
-
-**🍃 Resource-Friendly Broadcasting with `pauseInactive`**: This feature
-maximizes resource efficiency by closing the data stream when user inactive (
-such as when the user minimizes the browser) and automatically reopens it upon
-resumption of visibility. Turned off by default.
-
-**🎛️️ Full Requests Control**: Wave hands you the reins over connection and
-authentication requests, granting you the freedom to shape your broadcasting
-setup to your exact requirements.
-
-## Installation
-
-### Laravel 11 or higher
-
-Install the package via Composer at first, then install broadcasting setup:
-
-```bash
-composer require qruto/laravel-wave
-php artisan install:broadcasting
-```
-
-### Laravel 10 or lower
-
-Install **Wave** on both server and client sides using Composer and npm:
-
-```bash
-composer require qruto/laravel-wave
-npm install laravel-wave
-```
-
-Then, set your `.env` file to use the `redis` broadcasting driver:
-
-```ini
-BROADCAST_DRIVER = redis
-```
-
-## Usage
-
-After installing **Wave**, your server is ready to broadcast events.
-You can use it with **Echo** as usual or try `Wave` model API to work with
-predefined Eloquent events.
-
-In Laravel 11 or higher, after `install:broadcasting`, you will find:
-
-- broadcasting channel authorization file in `routes/channels.php`
-- broadcasting configuration file in `config/broadcasting.php`
-- echo instance in `resources/echo.js`
-- _(optional)_ **Wave** configuration file in `config/wave.php`
-
-### Manual usage
-
-Import Laravel Echo with `WaveConnector` and pass it to the broadcaster option:
-
-```javascript
+~~~js
 import Echo from 'laravel-echo';
-
 import { WaveConnector } from 'laravel-wave';
 
-window.Echo = new Echo({broadcaster: WaveConnector});
-```
-
-<details>
-    <summary>
-        For Laravel 10 or lower, locate Echo connection configuration in
-        <em>resources/js/bootstrap.js</em> file.
-    </summary>
-
-```diff
-- import Echo from 'laravel-echo';
-
-- import Pusher from 'pusher-js';
-- window.Pusher = Pusher;
-
-- window.Echo = new Echo({
--     broadcaster: 'pusher',
--     key: import.meta.env.VITE_PUSHER_APP_KEY,
--     wsHost: import.meta.env.VITE_PUSHER_HOST ?? `ws-${import.meta.env.VITE_PUSHER_APP_CLUSTER}.pusher.com`,
--     wsPort: import.meta.env.VITE_PUSHER_PORT ?? 80,
--     wssPort: import.meta.env.VITE_PUSHER_PORT ?? 443,
--     forceTLS: (import.meta.env.VITE_PUSHER_SCHEME ?? 'https') === 'https',
--     enabledTransports: ['ws', 'wss'],
-- });
-+ import Echo from 'laravel-echo';
-
-+ import { WaveConnector } from 'laravel-wave';
-
-+ window.Echo = new Echo({ broadcaster: WaveConnector });
-```
-
-</details>
-
-Use Echo as you typically would.
-
-📞 [Receiving Broadcasts](https://laravel.com/docs/master/broadcasting#receiving-broadcasts)
-documentation.
-
-### Use Live Eloquent Models
-
-With native conventions
-of [Model Events Broadcasting](https://laravel.com/docs/master/broadcasting#model-broadcasting)
-and [Broadcast Notifications](https://laravel.com/docs/master/notifications#broadcast-notifications)
-you can use
-**Wave** models to receive model events and notifications.
-
-```javascript
-import { Wave } from 'laravel-wave';
-
-window.Wave = new Wave();
-
-wave.model('User', '1')
-    .notification('team.invite', (notification) => {
-        console.log(notification);
-    })
-    .updated((user) => console.log('user updated', user))
-    .deleted((user) => console.log('user deleted', user))
-    .trashed((user) => console.log('user trashed', user))
-    .restored((user) => console.log('user restored', user))
-    .updated('Team', (team) => console.log('team updated', team));
-```
-
-Start by calling the `model` method on the `Wave` instance with the model name
-and key.
-
-By default, Wave prefixes model names with `App.Models` namespace. You can
-customize this with the `namespace` option:
-
-```javascript
-window.Wave = new Wave({namespace: 'App.Path.Models'});
-```
-
-📄 [Check out full Laravel Broadcasting documentation](https://laravel.com/docs/11.x/broadcasting)
-
-## Configuration
-
-### Client Options
-
-These options can be passed to the `Wave` or `Echo` instance:
-
-| Name          | Type                                                                                   | Default                 | Description                                                                                                                          |
-|---------------|----------------------------------------------------------------------------------------|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| endpoint      | _string_                                                                               | `/wave`                 | Primary SSE connection route.                                                                                                        |
-| namespace     | _string_                                                                               | `App.Events`            | Namespace of events to listen for.                                                                                                   |
-| auth.headers  | _object_                                                                               | `{}`                    | Additional authentication headers.                                                                                                   |
-| authEndpoint  | _string?_                                                                              | `/broadcasting/auth`    | Authentication endpoint.                                                                                                             |
-| csrfToken     | _string?_                                                                              | `undefined` or `string` | CSRF token, defaults from `XSRF-TOKEN` cookie.                                                                                       |
-| bearerToken   | _string?_                                                                              | `undefined`             | Bearer tokenfor authentication.                                                                                                      |
-| request       | _[Request](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)?_ | `undefined`             | Custom settings for connection and authentication requests.                                                                          |
-| pauseInactive | _boolean_                                                                              | `false`                 | If `true`, closes connection when the page is hidden and reopens when visible.                                                       |
-| debug         | _boolean_                                                                              | `false`                 | Toggles debug mode. If set to `true`, provides detailed event logs in the console, helping with event diagnosis and troubleshooting. |
-
-```javascript
-new Echo({
-    broadcaster: WaveConnector,
-    endpoint: '/sse-endpoint',
-    bearerToken: 'bearer-token',
-    //...
+export const echo = new Echo({ broadcaster: WaveConnector });
+echo.channel('dashboard').listen('.dashboard.updated', (event) => {
+    console.log(event.status);
 });
+~~~
 
-// or
+Publish a development event in `php artisan tinker` with the Redis broadcaster selected.
 
-new Wave({
-    authEndpoint: '/custom-broadcasting/auth',
-    csrfToken: 'csrf-token',
-})
-```
+~~~php
+app(\Illuminate\Contracts\Broadcasting\Factory::class)
+    ->connection('redis')
+    ->broadcast(['dashboard'], 'dashboard.updated', ['status' => 'ready', 'socket' => null]);
+~~~
 
-### Server Options
+When building application events, use Laravel’s `ShouldBroadcast` or `ShouldBroadcastNow` and return a `Channel`, `PrivateChannel` or `PresenceChannel` from `broadcastOn()`. The test suite exercises Laravel events and their channel names.
 
-You can publish the Wave configuration file with:
+### Private and presence channels
 
-```bash
-php artisan vendor:publish --tag="wave-config"
-```
+Register authorization callbacks in `routes/channels.php` and enable Laravel’s broadcasting route registration. Keep the browser and stream same-origin for the standard session and CSRF configuration.
 
-Here are the contents of the published configuration file:
+~~~php
+use Illuminate\Support\Facades\Broadcast;
 
-```php
-return [
+Broadcast::channel('users.{id}', fn ($user, $id) => (string) $user->getAuthIdentifier() === $id);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Resume Lifetime
-    |--------------------------------------------------------------------------
-    |
-    | Define how long (in seconds) you wish an event stream to persist so it
-    | can be resumed after a reconnect. The connection automatically
-    | re-establishes with every closed response.
-    |
-    | * Requires a cache driver to be configured.
-    |
-    */
-    'resume_lifetime' => 60,
+Broadcast::channel('team.{id}', function ($user, $id) {
+    return (string) $user->team_id === $id
+        ? ['id' => $user->getAuthIdentifier(), 'name' => $user->name]
+        : false;
+});
+~~~
 
-    /*
-    |--------------------------------------------------------------------------
-    | Reconnection Time
-    |--------------------------------------------------------------------------
-    |
-    | This value determines how long (in milliseconds) to wait before
-    | attempting a reconnect to the server after a connection has been lost.
-    | By default, the client attempts to reconnect immediately. For more
-    | information, please refer to the Mozilla developer's guide on event
-    | stream format.
-    | https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events#Event_stream_format
-    |
-    */
-    'retry' => null,
+Use `echo.private('users.42')` for a server event on `new PrivateChannel('users.42')`. Use `echo.join('team.7')` for a presence channel. Adjust the team policy to match your application’s membership model. The Echo connector uses Laravel’s auth endpoint for private channels and Wave’s presence routes for membership operations.
 
-    /*
-    |--------------------------------------------------------------------------
-    | Ping
-    |--------------------------------------------------------------------------
-    |
-    | A ping event is automatically sent on every SSE connection request if the
-    | last event occurred before the set `frequency` value (in seconds). This
-    | ensures the connection remains persistent.
-    |
-    | By setting the `eager_env` option, a ping event will be sent with each
-    | request. This is useful for development or for applications that do not
-    | frequently expect events. The `eager_env` option can be set as an `array` or `null`.
-    |
-    | For manual control of the ping event with the `sse:ping` command, you can
-    | disable this option.
-    |
-    */
-    'ping' => [
-        'enable' => true,
-        'frequency' => 30,
-        'eager_env' => 'local', // null or array
-    ],
+### Configuration
 
-    /*
-    |--------------------------------------------------------------------------
-    | Routes Path
-    |--------------------------------------------------------------------------
-    |
-    | This path is used to register the necessary routes for establishing the
-    | Wave connection, storing presence channel users, and handling simple whisper events.
-    |
-    */
-    'path' => 'wave',
+Publish defaults with `php artisan vendor:publish --tag=wave-config`. The stream endpoint defaults to `GET /wave`. `wave.path` changes its prefix and `wave.domain` can scope every Wave endpoint to a host. `wave.middleware` defaults to `web`. `wave.auth_middleware` and `wave.guard` control presence and whisper routes. `wave.resume_lifetime` defaults to 60 seconds, `wave.retry` controls the SSE retry field in milliseconds, and `wave.ping` configures connection-triggered pings. Rebuild the route and config caches after changing these values.
 
-    /*
-     |--------------------------------------------------------------------------
-     | Route Middleware
-     |--------------------------------------------------------------------------
-     |
-     | Define which middleware Wave should assign to the routes that it registers.
-     | You may modify these middleware as needed. However, the default value is
-     | typically sufficient.
-     |
-     */
-    'middleware' => [
-        'web',
-    ],
+## Deploying and troubleshooting
 
-    /*
-     |--------------------------------------------------------------------------
-     | Auth & Guard
-     |--------------------------------------------------------------------------
-     |
-     | Define the default authentication middleware and guard type for
-     | authenticating users for presence channels and whisper events.
-     |
-     */
-    'auth_middleware' => 'auth',
+Reserve capacity for long-lived requests and Redis subscriptions. Use `php artisan sse:ping --interval=30` under a supervisor when you need independent periodic pings. Configure proxy buffering and timeouts for SSE and size the worker pool for both open streams and ordinary requests.
 
-    'guard' => 'web',
+- [Deployment, scaling and troubleshooting](docs/deployment.md)
+- [SSE benchmarks and PHP-FPM qualification](docs/benchmark.md)
+- [Laravel, Vue, React, dashboards and notifications](docs/integrations.md)
+- [Migration and rollback](docs/migration.md)
+- [Verification and release checklist](docs/release.md)
 
-];
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
-## Persistent Connection with Nginx + PHP FPM
+## Credits and license
 
-Wave is designed to automatically reconnect after a request timeout.
-During reconnection, you won't lose any events because Wave stores event history
-for one minute by default
-and resumes it. You can adjust the duration of event history storage by
-modifying the `resume_lifetime` value
-in the config file.
-
-However, if you want to maintain a persistent connection, let's configure your
-web server.
-
-### `fastcgi_read_timeout`
-
-By default, the `fastcgi_read_timeout` value is `60s` for Nginx + PHP FastCGI
-server setup.
-
-#### Option 1. Without changing the `fastcgi_read_timeout` value
-
-> Ensure that the interval between events pushed into Wave connection is shorter
-> than the read timeout value
-
-To enhance the certainty of events occurring more frequently than the standard
-timeout,
-Wave attempts to send a ping event with each Server-Sent Events (SSE) connection
-request,
-provided that the previous event occurred prior to the `ping.frequency`
-configuration value.
-
-If your application doesn't expect many real-time connections,
-specify the list of environments in which a ping event will be sent
-with each Wave connection. By default, this is set to `local`.
-
-#### Option 2. Manual ping control
-
-To ensure accurate frequency sending a ping event:
-
-1. Disable automatic sending by changing the `ping.enable` config value
-   to `false`
-2. Use the `sse:ping` command to manually send a single ping or operate at an
-   interval
-
-Run the command with the `--interval` option to send a ping event at a specified
-interval in seconds,
-for example let's send a ping event every `30s`:
-
-```bash
-php artisan sse:ping --interval=30
-```
-
-So, every `30s`, the command will send a ping event to all active connections
-and
-ensure that the connection remains persistent, because the frequency of sending
-events is less than `60s`.
-
-Alternatively, use the
-Laravel [Tasks scheduler](https://laravel.com/docs/master/scheduling#introduction)
-to send a ping event every minute or more often
-if `fastcgi_read_timeout` value is greater than `60s`:
-
-```php
-protected function schedule(Schedule $schedule)
-{
-    $schedule->command('sse:ping')->everyMinute();
-}
-```
-
-### `request_terminate_timeout`
-
-Some platforms, such as [Laravel Forge](https://forge.laravel.com), configure
-the PHP FPM pool with `request_terminate_timeout = 60`, terminating all requests
-after `60s`.
-
-You can disable this in the `/etc/php/8.1/fpm/pool.d/www.conf` config file:
-
-```ini
-request_terminate_timeout = 0
-```
-
-or you can configure a separate pool for the SSE connection.
-
-## Future Plans
-
-📍 Local broadcasting driver
-
-📥 📤 two ways live models syncing
-
-📡 Something awesome with opened live abilities...
-
-## Testing
-
-```bash
-composer test
-```
-
-## Support
-
-We're a couple of Ukrainians starting a new life in France, and right now we really need help. Any amount means a lot — [sponsor us on GitHub](https://github.com/sponsors/qruto) 💛
-
-## Changelog
-
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed
-recently.
-
-## Contributing
-
-Please
-see [CONTRIBUTING](https://github.com/spatie/.github/blob/main/CONTRIBUTING.md)
-for details.
-
-## Security Vulnerabilities
-
-Please review [our security policy](../../security/policy) on how to report
-security vulnerabilities.
-
-## Credits
-
-- [Slava Razum](https://github.com/slavarazum)
-- [All Contributors](../../contributors)
-
-Package template based
-on [Spatie Laravel Skeleton](https://github.com/spatie/package-skeleton-laravel).
-
-## License
-
-The MIT License (MIT). Please see [License File](LICENSE.md) for more
-information.
+Created by [Slava Razum](https://github.com/slavarazum) and the [upstream contributors](https://github.com/qruto/laravel-wave/graphs/contributors). Fork maintained by [Malek Kadri](https://github.com/malekkadri) and [contributors](https://github.com/malekkadri/laravel-wave/graphs/contributors). The original project used the [Spatie package skeleton](https://github.com/spatie/package-skeleton-laravel). Licensed under the [MIT License](LICENSE.md).

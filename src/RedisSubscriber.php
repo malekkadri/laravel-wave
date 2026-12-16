@@ -4,26 +4,70 @@ namespace Qruto\Wave;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Redis\Connections\PhpRedisConnection;
+use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\Events\SseConnectionClosedEvent;
+use RuntimeException;
+use Throwable;
 
 class RedisSubscriber implements ServerSentEventSubscriber
 {
+    /** @return void */
     public function start(Closure $onMessage, Request $request, string $socket)
     {
-        $redisConnectionName = config('broadcasting.connections.redis.connection');
+        $name = config('broadcasting.connections.redis.connection');
+        /** @var PhpRedisConnection|PredisConnection $connection */
+        $connection = Redis::connection("$name-subscription");
+        $pattern = '*';
+        $previousIgnoreAbort = ignore_user_abort(true);
+        $stopped = new RuntimeException('SSE client disconnected.');
+        $failure = null;
 
-        /** @var \Illuminate\Redis\Connections\PhpRedisConnection|\Illuminate\Redis\Connections\PredisConnection $connection */
-        $connection = Redis::connection("$redisConnectionName-subscription");
+        try {
+            $connection->psubscribe($pattern, function (string $message, string $channel) use ($onMessage, $connection, $pattern, $stopped, &$failure): void {
+                try {
+                    $onMessage($message, $channel);
+                    if (! $this->clientDisconnected()) {
+                        return;
+                    }
+                } catch (Throwable $exception) {
+                    $failure = $exception;
+                }
 
-        register_shutdown_function(function () use ($request, $connection, $socket) {
-            if (connection_aborted() !== 0) {
+                if ($connection instanceof PhpRedisConnection) {
+                    // PhpRedis 6.3 keeps reading after a PHP callback throws.
+                    $connection->client()->punsubscribe([$pattern]);
+
+                    return;
+                }
+
+                throw $failure ?? $stopped;
+            });
+
+            if ($failure instanceof Throwable) {
+                throw $failure;
+            }
+        } catch (RuntimeException $exception) {
+            if ($exception !== $stopped) {
+                throw $exception;
+            }
+        } finally {
+            try {
+                if ($connection instanceof PhpRedisConnection) {
+                    $connection->disconnect();
+                } else {
+                    $connection->command('disconnect');
+                }
+            } finally {
+                ignore_user_abort((bool) $previousIgnoreAbort);
                 event(new SseConnectionClosedEvent($request->user(), $socket));
             }
+        }
+    }
 
-            $connection->disconnect();
-        });
-
-        $connection->psubscribe('*', $onMessage);
+    protected function clientDisconnected(): bool
+    {
+        return connection_aborted() !== 0;
     }
 }

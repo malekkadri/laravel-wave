@@ -17,6 +17,7 @@ use Qruto\Wave\Storage\BroadcastingEvent;
 use Qruto\Wave\Storage\PresenceChannelUsersRedisRepository;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Throwable;
 
 class ServerSentEventStream implements Responsable
 {
@@ -54,8 +55,9 @@ class ServerSentEventStream implements Responsable
             $lastSocket,
             $newSocket
         ) {
-            if ($request->hasHeader('Last-Event-Id')) {
-                $missedEvents = $this->eventsHistory->getEventsFrom($request->header('Last-Event-Id'));
+            $lastEventId = $request->header('Last-Event-Id');
+            if (is_string($lastEventId)) {
+                $missedEvents = $this->eventsHistory->getEventsFrom($lastEventId);
 
                 $missedEvents
                     // TODO: except system channel
@@ -82,15 +84,19 @@ class ServerSentEventStream implements Responsable
                 }
             );
 
-            $this->eventSubscriber->start(function (
-                string $message,
-                string $channel
-            ) use ($request, $newSocket) {
-                $this->eventHandler(
-                    $request,
-                    $newSocket
-                )(EventFactory::fromRedisMessage($message, $channel));
-            }, $request, $newSocket);
+            try {
+                $this->eventSubscriber->start(function (
+                    string $message,
+                    string $channel
+                ) use ($request, $newSocket) {
+                    $this->eventHandler(
+                        $request,
+                        $newSocket
+                    )(EventFactory::fromRedisMessage($message, $channel));
+                }, $request, $newSocket);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }, Response::HTTP_OK, self::HEADERS + ['X-Socket-Id' => $newSocket]);
     }
 
@@ -105,13 +111,14 @@ class ServerSentEventStream implements Responsable
                 }
             }
 
-            if ($this->shouldNotSend($event, $socket, $request->user())) {
+            $user = $request->user();
+            if ($this->shouldNotSend($event, $socket, $user)) {
                 return;
             }
 
             if (
-                $request->user()
-                && $this->presenceChannelEvent->isLeaveEvent($event, $request->user())
+                $user instanceof Authenticatable
+                && $this->presenceChannelEvent->isLeaveEvent($event, $user)
             ) {
                 $this->presenceChannelEvent->formatLeaveEventForSending($event);
             }
@@ -154,7 +161,6 @@ class ServerSentEventStream implements Responsable
 
     private function disableTimeouts(): void
     {
-        ini_set('default_socket_timeout', -1);
         set_time_limit(0);
     }
 
