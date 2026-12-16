@@ -45,7 +45,15 @@ class WaveServiceProvider extends PackageServiceProvider
     {
         $redisConnectionName = config('broadcasting.connections.redis.connection');
 
-        config()->set("database.redis.$redisConnectionName-subscription", config("database.redis.$redisConnectionName"));
+        $subscription = config("database.redis.$redisConnectionName");
+        if (is_array($subscription)) {
+            $idleTimeout = config()->integer('wave.subscription_idle_timeout', 45);
+            $subscription['persistent'] = false;
+            $subscription['read_timeout'] = $idleTimeout;
+            $subscription['read_write_timeout'] = $idleTimeout;
+        }
+
+        config()->set("database.redis.$redisConnectionName-subscription", $subscription);
 
         $this->app->bind(BroadcastEventHistory::class, BroadcastEventHistoryRedisStream::class);
         $this->app->bind(PresenceChannelEvent::class, PresenceChannelEventHandler::class);

@@ -9,6 +9,7 @@ use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\Events\SseConnectionClosedEvent;
 use RuntimeException;
+use Throwable;
 
 class RedisSubscriber implements ServerSentEventSubscriber
 {
@@ -18,20 +19,37 @@ class RedisSubscriber implements ServerSentEventSubscriber
         $name = config('broadcasting.connections.redis.connection');
         /** @var PhpRedisConnection|PredisConnection $connection */
         $connection = Redis::connection("$name-subscription");
-
+        $pattern = '*';
         $previousIgnoreAbort = ignore_user_abort(true);
-        $disconnected = new RuntimeException('SSE client disconnected.');
+        $stopped = new RuntimeException('SSE client disconnected.');
+        $failure = null;
 
         try {
-            $connection->psubscribe('*', function (string $message, string $channel) use ($onMessage, $disconnected): void {
-                $onMessage($message, $channel);
-
-                if ($this->clientDisconnected()) {
-                    throw $disconnected;
+            $connection->psubscribe($pattern, function (string $message, string $channel) use ($onMessage, $connection, $pattern, $stopped, &$failure): void {
+                try {
+                    $onMessage($message, $channel);
+                    if (! $this->clientDisconnected()) {
+                        return;
+                    }
+                } catch (Throwable $exception) {
+                    $failure = $exception;
                 }
+
+                if ($connection instanceof PhpRedisConnection) {
+                    // PhpRedis 6.3 keeps reading after a PHP callback throws.
+                    $connection->client()->punsubscribe([$pattern]);
+
+                    return;
+                }
+
+                throw $failure ?? $stopped;
             });
+
+            if ($failure !== null) {
+                throw $failure;
+            }
         } catch (RuntimeException $exception) {
-            if ($exception !== $disconnected) {
+            if ($exception !== $stopped) {
                 throw $exception;
             }
         } finally {

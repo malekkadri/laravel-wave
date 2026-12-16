@@ -17,6 +17,7 @@ use Qruto\Wave\Storage\BroadcastingEvent;
 use Qruto\Wave\Storage\PresenceChannelUsersRedisRepository;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Throwable;
 
 class ServerSentEventStream implements Responsable
 {
@@ -83,15 +84,19 @@ class ServerSentEventStream implements Responsable
                 }
             );
 
-            $this->eventSubscriber->start(function (
-                string $message,
-                string $channel
-            ) use ($request, $newSocket) {
-                $this->eventHandler(
-                    $request,
-                    $newSocket
-                )(EventFactory::fromRedisMessage($message, $channel));
-            }, $request, $newSocket);
+            try {
+                $this->eventSubscriber->start(function (
+                    string $message,
+                    string $channel
+                ) use ($request, $newSocket) {
+                    $this->eventHandler(
+                        $request,
+                        $newSocket
+                    )(EventFactory::fromRedisMessage($message, $channel));
+                }, $request, $newSocket);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }, Response::HTTP_OK, self::HEADERS + ['X-Socket-Id' => $newSocket]);
     }
 
@@ -156,7 +161,6 @@ class ServerSentEventStream implements Responsable
 
     private function disableTimeouts(): void
     {
-        ini_set('default_socket_timeout', -1);
         set_time_limit(0);
     }
 

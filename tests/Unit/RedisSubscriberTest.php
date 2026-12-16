@@ -12,10 +12,20 @@ it('releases Redis and reports when a subscriber detects a disconnected client',
     $request = Request::create('/wave');
     $request->setUserResolver(fn () => $this->user);
     $connection = Mockery::mock(PhpRedisConnection::class);
-    $connection->expects('psubscribe')->andReturnUsing(function ($pattern, $deliver) {
+    $unsubscribed = false;
+    $client = Mockery::mock(\Redis::class);
+    $client->expects('punsubscribe')->with(['*'])->andReturnUsing(function () use (&$unsubscribed) {
+        $unsubscribed = true;
+
+        return ['*' => true];
+    });
+    $connection->expects('client')->andReturn($client);
+    $connection->expects('psubscribe')->andReturnUsing(function ($pattern, $deliver) use (&$unsubscribed) {
         expect($pattern)->toBe('*');
         $deliver('first', 'channel');
-        $deliver('second', 'channel');
+        if (! $unsubscribed) {
+            $deliver('second', 'channel');
+        }
     });
     $connection->expects('disconnect');
     Redis::expects('connection')->with('default-subscription')->andReturn($connection);
