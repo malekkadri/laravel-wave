@@ -188,17 +188,20 @@ docker compose unpause redis
 [[ $stall_exit -ne 28 ]]
 assert_baseline "$baseline" 'unresponsive Redis' 8 no
 
-# Drain a live stream through the normal FPM graceful stop signal.
+# Stop admitting HTTP traffic, let the active stream finish, then stop FPM.
 baseline=$(subscriber_ids)
 curl -fsSN --max-time 60 http://127.0.0.1:8123/wave > "$out/fpm-graceful-stop.sse" &
 draining=$!
 await_frame "$out/fpm-graceful-stop.sse"
+docker compose exec -T nginx nginx -s quit
+wait "$draining"
+[[ $(subscriber_ids) == "$baseline" ]]
 docker compose kill --signal SIGQUIT php
-for ((i=0; i<55; i++)); do
+for ((i=0; i<10; i++)); do
     if [[ -z "$(docker compose ps --status running -q php)" ]]; then break; fi
     sleep 1
 done
 [[ -z "$(docker compose ps --status running -q php)" ]]
-wait "$draining"
+[[ $(docker compose ps -a --format '{{.ExitCode}}' php) == 0 ]]
 [[ $(subscriber_ids) == "$baseline" ]]
-echo 'FPM graceful shutdown returned Redis subscriptions to baseline' >> "$out/cleanup.txt"
+echo 'Graceful HTTP drain and FPM shutdown returned Redis subscriptions to baseline' >> "$out/cleanup.txt"
