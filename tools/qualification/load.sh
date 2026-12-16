@@ -29,6 +29,9 @@ docker compose up -d --build --wait
 
 cleanup() {
     docker compose logs --tail 80 > "$out/services.log" 2>&1 || true
+    if [[ -f "$WAVE_APP/storage/logs/laravel.log" ]]; then
+        tail -n 70 "$WAVE_APP/storage/logs/laravel.log" > "$out/laravel.log"
+    fi
     kill "$sampler" 2>/dev/null || true
     wait "$sampler" 2>/dev/null || true
 }
