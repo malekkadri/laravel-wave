@@ -148,7 +148,7 @@ run() {
     snapshot "$label before"
     probe="$out/$label.ready"
     rm -f -- "$probe"
-    WAVE_BENCH_PROBE_FILE="$probe" node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json" &
+    WAVE_BENCH_PROBE_FILE="$probe" node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" "${WAVE_BENCH_EVENTS:-50}" | tee "$out/$label.json" &
     bench=$!
     for ((i=0; i<100; i++)); do
         if [[ -f $probe ]]; then
@@ -168,6 +168,11 @@ run() {
     wait "$bench"
     assert_baseline "$baseline" "$label" 15 yes
 }
+
+if [[ ${WAVE_ENDURANCE:-no} == yes ]]; then
+    source tools/qualification/endurance.sh
+    exit
+fi
 
 for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
     run "$clients" "clients-$clients"
