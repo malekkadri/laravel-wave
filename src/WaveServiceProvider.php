@@ -3,6 +3,7 @@
 namespace Qruto\Wave;
 
 use Illuminate\Broadcasting\BroadcastManager;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\Event;
 use Qruto\Wave\Console\Commands\BroadcastingInstallCommand;
 use Qruto\Wave\Console\Commands\ConfigPublishCommand;
@@ -46,11 +47,18 @@ class WaveServiceProvider extends PackageServiceProvider
         $redisConnectionName = config('broadcasting.connections.redis.connection');
 
         $subscription = config("database.redis.$redisConnectionName");
-        if (is_array($subscription)) {
-            $idleTimeout = config()->integer('wave.subscription_idle_timeout', 45);
-            $subscription['persistent'] = false;
-            $subscription['read_timeout'] = $idleTimeout;
-            $subscription['read_write_timeout'] = $idleTimeout;
+        if (is_array($subscription) || is_string($subscription)) {
+            $subscription = (new ConfigurationUrlParser)->parseConfiguration($subscription);
+            $idleTimeout = max(1, config()->integer('wave.subscription_idle_timeout', 45));
+            $limits = [
+                'persistent' => false,
+                'read_timeout' => $idleTimeout,
+                'read_write_timeout' => $idleTimeout,
+            ];
+            $subscription = array_replace($subscription, $limits);
+
+            // PhpRedis applies connection options after global options and URL fields.
+            $subscription['options'] = array_replace($subscription['options'] ?? [], $limits);
         }
 
         config()->set("database.redis.$redisConnectionName-subscription", $subscription);
