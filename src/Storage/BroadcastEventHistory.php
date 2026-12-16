@@ -10,5 +10,6 @@ interface BroadcastEventHistory
 
     public function pushEvent(BroadcastingEvent $event);
 
+    /** Return the latest event time in Unix milliseconds, or zero for an empty history. */
     public function lastEventTimestamp(): int;
 }

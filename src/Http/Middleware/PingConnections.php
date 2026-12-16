@@ -36,6 +36,6 @@ class PingConnections
             return true;
         }
 
-        return now()->getTimestamp() - $this->eventHistory->lastEventTimestamp() > config('wave.ping.frequency', 30);
+        return now()->getTimestamp() - intdiv($this->eventHistory->lastEventTimestamp(), 1000) > config('wave.ping.frequency', 30);
     }
 }
