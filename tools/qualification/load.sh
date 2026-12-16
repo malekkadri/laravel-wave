@@ -5,6 +5,7 @@ export BROADCAST_CONNECTION=redis
 export QUEUE_CONNECTION=sync
 export REDIS_HOST=127.0.0.1
 export REDIS_PORT=6383
+export REDIS_PREFIX=wave_qualification_
 : "${WAVE_APP:?Set WAVE_APP to an isolated Laravel application}"
 
 out=build/qualification
@@ -63,6 +64,8 @@ until wait_for_connection; do
 done
 php "$WAVE_APP/artisan" sse:ping
 
+cleanup_failed=0
+
 run() {
     local clients=$1 label=$2
     echo "Benchmark: $label"
@@ -75,7 +78,10 @@ run() {
         if [[ $connected -eq 0 ]]; then return; fi
         sleep 1
     done
-    return 1
+    cleanup_failed=1
+    # Isolate subsequent measurements after a failed cleanup check.
+    docker compose restart php
+    until wait_for_connection; do sleep 1; done
 }
 
 for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
@@ -86,3 +92,5 @@ WAVE_BENCH_ROUNDS=8 WAVE_BENCH_PAUSE_MS=4000 run 10 sustained-10
 docker compose restart redis
 until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done
 run 10 after-redis-restart
+
+exit "$cleanup_failed"
