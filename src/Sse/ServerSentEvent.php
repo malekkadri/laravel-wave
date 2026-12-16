@@ -36,14 +36,14 @@ class ServerSentEvent implements Stringable
 
     private function propertyString(string $property): string
     {
-        return "$property: ".$this->$property.PHP_EOL;
+        return "$property: ".$this->$property."\n";
     }
 
     public function __toString(): string
     {
         $event = $this->propertyString('event');
 
-        if ($this->retry) {
+        if ($this->retry !== null) {
             $event .= $this->propertyString('retry');
         }
 
@@ -53,7 +53,7 @@ class ServerSentEvent implements Stringable
             $event .= $this->propertyString('id');
         }
 
-        return $event.PHP_EOL;
+        return $event."\n";
     }
 
     public function __invoke()
