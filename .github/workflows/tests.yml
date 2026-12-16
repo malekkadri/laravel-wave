@@ -78,6 +78,8 @@ jobs:
           name: php-coverage
           path: build/
           if-no-files-found: error
+      - name: Verify isolated release refs
+        run: bash tools/release/check-inherited-tags.sh
       - name: Verify source archive
         run: |
           mkdir -p build/archive

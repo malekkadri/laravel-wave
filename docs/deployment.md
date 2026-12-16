@@ -10,7 +10,7 @@ In the FastCGI location that handles the Wave stream, use your normal Laravel fr
 
 Docker images should install the chosen Redis client, cache config at an appropriate lifecycle point, and keep secrets in runtime configuration. Run a regular web service, a queue worker if broadcasts are queued, and a supervised `sse:ping --interval=30` process if periodic heartbeat is needed. In Kubernetes use readiness/drain behavior suited to long-lived requests. Test a rolling restart and client reconnect before announcing availability.
 
-Replicas serving one application need shared Redis, consistent broadcast prefixes, consistent channel policies and shared session storage or a routing strategy that preserves sessions. Use one `APP_KEY` across replicas and isolate Redis endpoints and namespaces across applications. Treat Redis as trusted internal infrastructure. Apply network access controls and TLS and authentication appropriate to the Redis deployment.
+Replicas serving one application need shared Redis, consistent broadcast prefixes, consistent channel policies and shared session storage or a routing strategy that preserves sessions. Run regular heartbeats when streams should remain open during quiet periods. Wave defaults to a 45-second Redis subscription read deadline, so keep the heartbeat interval below that deadline. A quiet subscription ends and the browser may reconnect. Tune `wave.subscription_idle_timeout` together with the proxy and worker limits. Use one `APP_KEY` across replicas and isolate Redis endpoints and namespaces across applications. Treat Redis as trusted internal infrastructure. Apply network access controls and TLS and authentication appropriate to the Redis deployment.
 
 ## Troubleshoot
 
@@ -28,7 +28,7 @@ SSE is a transport for application updates. Make UI state recoverable via an aut
 | Environment | Status |
 | --- | --- |
 | PhpRedis against stand-alone Redis | Exercises Redis-backed storage in the PHP suite |
-| Nginx/PHP-FPM in Docker | Loopback delivery and reconnect verified through 100 clients. The live subscription cleanup check fails. |
+| Nginx/PHP-FPM in Docker | Loopback delivery, replay and subscription cleanup passed through 100 clients with PhpRedis 6.3.0. The qualification workflow retains separate cleanup and capacity checks. |
 | Apache and Kubernetes | NOT VERIFIED |
 | Octane, RoadRunner, Swoole and FrankenPHP | NOT VERIFIED |
 | Valkey, Redis Cluster and managed Redis topology | Pending integration and operational testing |
