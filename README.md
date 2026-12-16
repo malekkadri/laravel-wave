@@ -8,7 +8,7 @@ Broadcast Laravel events to browsers over Server-Sent Events (SSE). Wave uses La
 
 ## Compatibility and installation
 
-The fork is in pre-release development. Composer targets Laravel 12 and 13 on PHP 8.3–8.5, with legacy Laravel 10 and 11 constraints retained. The [compatibility record](docs/compatibility.md) lists the exact versions exercised.
+The fork targets Laravel 12 on PHP 8.2–8.5 and Laravel 13 on PHP 8.3–8.5. Laravel 10 and 11 are outside the supported range for the first release. See the [compatibility record](docs/compatibility.md) for the tested combinations.
 
 Use the [pre-release Composer procedure](docs/migration.md) to install from the fork or a local checkout. The original `qruto/laravel-wave` distribution and the upstream npm package are maintained separately.
 
@@ -21,7 +21,7 @@ BROADCAST_CONNECTION=redis
 REDIS_CLIENT=phpredis
 ~~~
 
-For Laravel 10 applications that read `BROADCAST_DRIVER`, set that variable instead. Verify the active setting with `php artisan config:show broadcasting`. Laravel 11 and later can run `php artisan install:broadcasting`. For a manual setup on Laravel 11 or newer, run `php artisan config:publish broadcasting` and ensure the published configuration includes the Redis connection. On Laravel 10, configure the Redis broadcaster in `config/broadcasting.php`. Then install the upstream connector and its Echo peer and add the following to your application entry point.
+Verify the active setting with `php artisan config:show broadcasting`. Run `php artisan install:broadcasting`. For a manual setup, run `php artisan config:publish broadcasting` and ensure the published configuration includes the Redis connection. Then install the upstream connector and its Echo peer and add the following to your application entry point.
 
 ~~~sh
 npm install --save-dev 'laravel-echo@^1.15.3' 'laravel-wave@^0.8.1'

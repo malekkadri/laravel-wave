@@ -13,6 +13,8 @@ composer require malekkadri/laravel-wave:dev-feat/community-maintenance
 
 For a local test, register a path repository pointing to a checkout of `feat/community-maintenance` in place of the VCS repository. When migrating an existing app, remove the old package from the manifest with `composer remove qruto/laravel-wave --no-update` before adding the fork. Inspect the proposed lock file diff. Composer `replace` is intentionally omitted because transitive consumers must opt in explicitly.
 
+Upgrade Laravel 10 or 11 applications to Laravel 12 or 13 before switching packages. Composer blocks installing both package identities in the same application because they expose the same PHP classes.
+
 Keep the existing `Qruto\Wave` imports and published config. `wave.domain` is optional and defaults to all application hosts. The JavaScript client is still the separate upstream package `laravel-wave@^0.8.1` and expects Echo 1.x. Preserve the application's existing connector settings, including CSRF and authentication endpoints. Verify public delivery, private denial, presence cleanup and reconnect behavior with application-specific channel policies.
 
 Run `php artisan optimize:clear`, rebuild caches normally, then restart queue and long-running web workers. Deploy one package version per application and coordinate rollouts across nodes that share history.

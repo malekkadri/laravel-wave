@@ -1,8 +1,8 @@
 # Release preparation
 
-Proposed first release **0.11.0**. It follows upstream `0.10.1` with added supported combinations and a backward-compatible public namespace. Re-evaluate the proposed version if hardening requires clients to change. Historical upstream tags remain intact.
+Proposed first release **0.11.0**. It follows upstream `0.10.1` with Laravel 13 support and an explicit compatibility break for Laravel 10 and 11. A minor bump communicates this change on the existing 0.x line. Re-evaluate the proposed version if hardening requires clients to change. Historical upstream tags remain intact.
 
-**Status: NOT READY.** Supported-version CI passes, while legacy dependency jobs surface advisory blocks. The coordinated security work and several deployment and lifecycle tests remain release gates.
+**Status: NOT READY.** The coordinated security work and several deployment and lifecycle tests remain release gates.
 
 ## Draft release notes
 
