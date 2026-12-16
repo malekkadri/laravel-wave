@@ -21,7 +21,7 @@ mkdir -p "$out"
 } > "$out/environment.txt"
 
 export COMPOSE_FILE=tools/qualification/compose.yml
-docker compose up -d --build --wait
+docker compose up -d --build --wait || { docker compose logs > "$out/services.log" 2>&1; exit 1; }
 {
     docker compose exec -T php php -v
     docker compose exec -T php php --ri redis

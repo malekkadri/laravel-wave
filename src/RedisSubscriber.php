@@ -45,7 +45,7 @@ class RedisSubscriber implements ServerSentEventSubscriber
                 throw $failure ?? $stopped;
             });
 
-            if ($failure !== null) {
+            if ($failure instanceof Throwable) {
                 throw $failure;
             }
         } catch (RuntimeException $exception) {
