@@ -15,7 +15,7 @@ mkdir -p "$out"
     lscpu
     free -m
     ulimit -n
-    printf 'FPM worker budget: %s\\n' "${WAVE_FPM_WORKERS:-110}"
+    printf 'FPM worker budget: %s\n' "${WAVE_FPM_WORKERS:-110}"
     docker version
     docker compose version
 } > "$out/environment.txt"
@@ -50,45 +50,80 @@ cleanup() {
 sampler=$!
 trap cleanup EXIT
 
-wait_for_connection() {
-    local frame rc=0
-    frame=$(curl -fsSN --max-time 3 http://127.0.0.1:8123/wave 2>/dev/null) || rc=$?
-    [[ $rc -eq 28 ]] && grep -q 'event: general.connected' <<< "$frame"
+subscriber_ids() {
+    docker compose exec -T redis redis-cli --raw CLIENT LIST TYPE PUBSUB | sed -n 's/^id=\([0-9]*\) .*/\1/p' | sort
 }
-until wait_for_connection; do
-    attempts=$((${attempts:-0}+1))
-    if [[ $attempts -ge 8 ]]; then
-        echo 'Nginx did not flush an initial SSE frame through FastCGI.'
-        exit 1
-    fi
-    sleep 1
-done
-php "$WAVE_APP/artisan" sse:ping
 
-cleanup_failed=0
+snapshot() {
+    local label=$1
+    {
+        printf '\n%s %s\n' "$(date -u +%FT%TZ)" "$label"
+        docker compose exec -T redis redis-cli INFO clients | grep -E '^(connected_clients|pubsub_clients):'
+        docker compose exec -T redis redis-cli --raw CLIENT LIST TYPE PUBSUB
+        printf 'distinct_patterns: '
+        docker compose exec -T redis redis-cli PUBSUB NUMPAT
+        curl -fsS --max-time 2 'http://127.0.0.1:8123/_wave_fpm?json'
+        printf '\n'
+    } >> "$out/lifecycle.txt"
+}
 
-run() {
-    local clients=$1 label=$2
-    echo "Benchmark: $label"
-    if ! node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json"; then
-        cleanup_failed=1
-    fi
-    local connected
-    for ((attempt=0; attempt<12; attempt++)); do
-        php "$WAVE_APP/artisan" sse:ping >/dev/null
-        connected=$(docker compose exec -T redis redis-cli --raw CLIENT LIST TYPE PUBSUB | sed '/^$/d' | wc -l)
-        echo "$label: $connected active Redis subscriptions after disconnect" >> "$out/cleanup.txt"
-        if [[ $connected -eq 0 ]]; then return; fi
+assert_baseline() {
+    local baseline=$1 label=$2 seconds=$3 heartbeat=$4
+    local started=$SECONDS
+    while :; do
+        if [[ $(subscriber_ids) == "$baseline" ]]; then
+            printf '%s: subscriptions returned to baseline in %ss\n' "$label" "$((SECONDS-started))" >> "$out/cleanup.txt"
+            snapshot "$label after"
+            return
+        fi
+        if ((SECONDS - started >= seconds)); then
+            printf '%s: subscriptions did not return to baseline within %ss\n' "$label" "$seconds" >> "$out/cleanup.txt"
+            snapshot "$label outstanding"
+            return 1
+        fi
+        if [[ $heartbeat == yes ]]; then php "$WAVE_APP/artisan" sse:ping >/dev/null; fi
         sleep 1
     done
-    cleanup_failed=1
-    # Isolate subsequent measurements after a failed cleanup check.
-    docker compose restart -t 2 php
-    for ((attempt=0; attempt<8; attempt++)); do
-        if wait_for_connection; then return; fi
-        sleep 1
+}
+
+await_frame() {
+    local file=$1
+    for ((i=0; i<60; i++)); do
+        if grep -q 'event: general.connected' "$file"; then return; fi
+        sleep 0.2
     done
     return 1
+}
+
+# Establish readiness without creating an SSE connection in the baseline.
+for ((i=0; i<15; i++)); do
+    if curl -fsS --max-time 2 'http://127.0.0.1:8123/_wave_fpm?json' >/dev/null 2>&1; then break; fi
+    sleep 1
+done
+snapshot baseline
+
+if [[ "${WAVE_LIFECYCLE_TESTS:-yes}" == yes ]]; then
+    baseline=$(subscriber_ids)
+    curl -fsSN --max-time 60 http://127.0.0.1:8123/wave > "$out/idle.sse" &
+    idle=$!
+    await_frame "$out/idle.sse"
+    snapshot 'idle active'
+    kill -KILL "$idle"
+    wait "$idle" 2>/dev/null || true
+    # No heartbeat is published. The 45-second Redis read deadline is the fallback.
+    assert_baseline "$baseline" 'idle abrupt disconnect' 53 no
+fi
+
+run() {
+    local clients=$1 label=$2 baseline
+    baseline=$(subscriber_ids)
+    snapshot "$label before"
+    node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json" &
+    local bench=$!
+    sleep 0.4
+    snapshot "$label during"
+    wait "$bench"
+    assert_baseline "$baseline" "$label" 15 yes
 }
 
 for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
@@ -96,19 +131,19 @@ for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
 done
 WAVE_BENCH_ROUNDS=8 WAVE_BENCH_PAUSE_MS=4000 run 10 sustained-10
 
+if [[ "${WAVE_LIFECYCLE_TESTS:-yes}" != yes ]]; then exit 0; fi
+
+baseline=$(subscriber_ids)
 curl -fsSN --max-time 20 http://127.0.0.1:8123/wave > "$out/redis-restart-stream.sse" 2> "$out/redis-restart-curl.log" &
 restart_stream=$!
-for ((attempt=0; attempt<30; attempt++)); do
-    if grep -q 'event: general.connected' "$out/redis-restart-stream.sse"; then break; fi
-    sleep 0.2
-done
-grep -q 'event: general.connected' "$out/redis-restart-stream.sse"
+await_frame "$out/redis-restart-stream.sse"
+snapshot 'before Redis restart'
 docker compose restart redis
 restart_exit=0
 wait "$restart_stream" || restart_exit=$?
 echo "Active stream curl exit status after Redis restart: $restart_exit" > "$out/redis-restart.txt"
-if [[ $restart_exit -eq 28 ]]; then cleanup_failed=1; fi
+[[ $restart_exit -ne 28 ]]
 until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done
+# Redis restart replaces connection IDs. Compare the new server's baseline for each new stream.
+snapshot 'after Redis restart'
 run 10 after-redis-restart
-
-exit "$cleanup_failed"
