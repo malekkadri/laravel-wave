@@ -11,9 +11,11 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
 {
     use BroadcastingUserIdentifier;
 
-    private ?Connection $db = null;
+    /** @var Connection|null */
+    private $db;
 
-    private function connection(): Connection
+    /** @return Connection */
+    private function connection()
     {
         return $this->db ??= Redis::connection(config('broadcasting.connections.redis.connection'));
     }

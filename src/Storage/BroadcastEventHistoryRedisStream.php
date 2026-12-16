@@ -15,14 +15,16 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
 {
     protected int $lifetime;
 
-    private ?Connection $db = null;
+    /** @var Connection|null */
+    private $db;
 
     public function __construct(ConfigRepository $config)
     {
         $this->lifetime = $config->get('wave.resume_lifetime', 60);
     }
 
-    private function connection(): Connection
+    /** @return Connection */
+    private function connection()
     {
         return $this->db ??= Redis::connection(config('broadcasting.connections.redis.connection'));
     }
