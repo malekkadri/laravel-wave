@@ -2,6 +2,7 @@
 set -euo pipefail
 export APP_ENV=local
 export BROADCAST_CONNECTION=redis
+export QUEUE_CONNECTION=sync
 export REDIS_HOST=127.0.0.1
 export REDIS_PORT=6383
 : "${WAVE_APP:?Set WAVE_APP to an isolated Laravel application}"

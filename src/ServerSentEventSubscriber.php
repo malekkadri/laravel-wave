@@ -9,5 +9,6 @@ use Illuminate\Http\Request;
 
 interface ServerSentEventSubscriber
 {
+    /** @return void */
     public function start(Closure $onMessage, Request $request, string $socket);
 }

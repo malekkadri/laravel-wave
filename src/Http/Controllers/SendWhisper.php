@@ -4,9 +4,11 @@ namespace Qruto\Wave\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Qruto\Wave\Events\ClientEvent;
+use Symfony\Component\HttpFoundation\Response;
 
 class SendWhisper
 {
+    /** @return Response */
     public function __invoke(Request $request)
     {
         $request->validate([

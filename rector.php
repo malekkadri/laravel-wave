@@ -7,7 +7,6 @@ use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector;
 use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
-use RectorLaravel\Rector\FuncCall\SleepFuncToSleepStaticCallRector;
 use RectorLaravel\Set\LaravelLevelSetList;
 use RectorLaravel\Set\LaravelSetList;
 
@@ -34,10 +33,6 @@ return static function (RectorConfig $rectorConfig): void {
     ]);
 
     $rectorConfig->skip([
-        // Keep the native sleep call for early Laravel 10 versions.
-        SleepFuncToSleepStaticCallRector::class => [
-            __DIR__.'/src/Console/Commands/SsePingCommand.php',
-        ],
         RemoveUnusedPromotedPropertyRector::class => [
             __DIR__.'/src/Sse/ServerSentEvent.php',
         ],

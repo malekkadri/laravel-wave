@@ -40,6 +40,7 @@ class WaveServiceProvider extends PackageServiceProvider
         }
     }
 
+    /** @return void */
     public function registeringPackage()
     {
         $redisConnectionName = config('broadcasting.connections.redis.connection');
@@ -55,6 +56,7 @@ class WaveServiceProvider extends PackageServiceProvider
         $this->app->bind(PresenceChannelUsersRepository::class, PresenceChannelUsersRedisRepository::class);
     }
 
+    /** @return void */
     public function bootingPackage()
     {
         Event::listen(

@@ -2,6 +2,8 @@
 
 namespace Qruto\Wave\Http\Controllers;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Broadcast;
@@ -15,6 +17,7 @@ class PresenceChannelUsersController extends Controller
 {
     use BroadcastingUserIdentifier;
 
+    /** @var array<string, mixed> */
     protected array $userInfo;
 
     public function __construct(protected PresenceChannelUsersRepository $repository)
@@ -30,15 +33,19 @@ class PresenceChannelUsersController extends Controller
         }));
     }
 
+    /** @return JsonResponse */
     public function index()
     {
         return response()->json($this->repository->getUsers(request()->channel_name));
     }
 
+    /** @return JsonResponse */
     public function store(Request $request)
     {
-        if ($this->repository->join($request->channel_name, $request->user(), $this->userInfo, Broadcast::socket($request))) {
-            broadcast(new PresenceChannelJoinEvent($this->userKey($request->user()), $this->userInfo, Str::after($request->channel_name, 'presence-')))->toOthers();
+        [$user, $socket] = $this->presenceContext($request);
+
+        if ($this->repository->join($request->channel_name, $user, $this->userInfo, $socket)) {
+            broadcast(new PresenceChannelJoinEvent($this->userKey($user), $this->userInfo, Str::after($request->channel_name, 'presence-')))->toOthers();
         }
 
         return response()->json([
@@ -47,12 +54,27 @@ class PresenceChannelUsersController extends Controller
         ]);
     }
 
+    /** @return JsonResponse */
     public function destroy(Request $request)
     {
-        if ($this->repository->leave($request->channel_name, $request->user(), Broadcast::socket($request))) {
-            broadcast(new PresenceChannelLeaveEvent($request->user()->getAuthIdentifierForBroadcasting(), $this->userInfo, Str::after($request->channel_name, 'presence-')))->toOthers();
+        [$user, $socket] = $this->presenceContext($request);
+
+        if ($this->repository->leave($request->channel_name, $user, $socket)) {
+            broadcast(new PresenceChannelLeaveEvent($this->userKey($user), $this->userInfo, Str::after($request->channel_name, 'presence-')))->toOthers();
         }
 
         return response()->json($this->repository->getUsers($request->channel_name));
+    }
+
+    /** @return array{Authenticatable, string} */
+    private function presenceContext(Request $request): array
+    {
+        $user = $request->user();
+        $socket = Broadcast::socket($request);
+
+        abort_unless($user instanceof Authenticatable, 403);
+        abort_if($socket === null || $socket === '', 422, 'A Wave socket ID is required.');
+
+        return [$user, $socket];
     }
 }

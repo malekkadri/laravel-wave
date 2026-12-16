@@ -20,12 +20,15 @@ class PresenceChannelLeaveEvent implements ShouldBroadcast
     /**
      * Create a new event instance.
      */
+    /**
+     * @param  array<string, mixed>  $userInfo
+     */
     public function __construct(public string $userId, public array $userInfo, protected string $channel) {}
 
     /**
      * Get the channels the event should broadcast on.
      *
-     * @return Channel|array
+     * @return Channel
      */
     public function broadcastOn()
     {

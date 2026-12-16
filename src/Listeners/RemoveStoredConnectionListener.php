@@ -4,14 +4,18 @@ namespace Qruto\Wave\Listeners;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Str;
+use Qruto\Wave\BroadcastingUserIdentifier;
 use Qruto\Wave\Events\PresenceChannelLeaveEvent;
 use Qruto\Wave\Events\SseConnectionClosedEvent;
 use Qruto\Wave\Storage\PresenceChannelUsersRepository;
 
 class RemoveStoredConnectionListener
 {
+    use BroadcastingUserIdentifier;
+
     public function __construct(private PresenceChannelUsersRepository $store) {}
 
+    /** @return void */
     public function handle(SseConnectionClosedEvent $event)
     {
         if (! $event->user instanceof Authenticatable) {
@@ -21,7 +25,7 @@ class RemoveStoredConnectionListener
         $fullyExitedChannels = $this->store->removeConnection($event->user, $event->connectionId);
 
         foreach ($fullyExitedChannels as $exitInfo) {
-            broadcast(new PresenceChannelLeaveEvent($event->user->getAuthIdentifierForBroadcasting(), $exitInfo['user_info'], Str::after($exitInfo['channel'], 'presence-')))->toOthers();
+            broadcast(new PresenceChannelLeaveEvent($this->userKey($event->user), $exitInfo['user_info'], Str::after($exitInfo['channel'], 'presence-')))->toOthers();
         }
     }
 }

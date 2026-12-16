@@ -15,5 +15,6 @@ interface PresenceChannelEvent
 
     public function fromPresenceChannel(BroadcastingEvent $event): bool;
 
+    /** @return void */
     public function formatLeaveEventForSending(BroadcastingEvent $event);
 }

@@ -8,6 +8,7 @@ use function Qruto\Wave\laravel11OrHigher;
 it(
     'completely installs all required assets for broadcasting in default scenario',
     function () {
+        File::partialMock();
         File::shouldReceive('copy')
             ->once()
             ->withArgs(

@@ -54,8 +54,9 @@ class ServerSentEventStream implements Responsable
             $lastSocket,
             $newSocket
         ) {
-            if ($request->hasHeader('Last-Event-Id')) {
-                $missedEvents = $this->eventsHistory->getEventsFrom($request->header('Last-Event-Id'));
+            $lastEventId = $request->header('Last-Event-Id');
+            if (is_string($lastEventId)) {
+                $missedEvents = $this->eventsHistory->getEventsFrom($lastEventId);
 
                 $missedEvents
                     // TODO: except system channel
@@ -105,13 +106,14 @@ class ServerSentEventStream implements Responsable
                 }
             }
 
-            if ($this->shouldNotSend($event, $socket, $request->user())) {
+            $user = $request->user();
+            if ($this->shouldNotSend($event, $socket, $user)) {
                 return;
             }
 
             if (
-                $request->user()
-                && $this->presenceChannelEvent->isLeaveEvent($event, $request->user())
+                $user instanceof Authenticatable
+                && $this->presenceChannelEvent->isLeaveEvent($event, $user)
             ) {
                 $this->presenceChannelEvent->formatLeaveEventForSending($event);
             }

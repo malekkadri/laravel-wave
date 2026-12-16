@@ -20,6 +20,10 @@ class PresenceChannelJoinEvent implements ShouldBroadcast
     /**
      * Create a new event instance.
      */
+    /**
+     * @param  int|string  $userKey
+     * @param  array<string, mixed>  $userInfo
+     */
     public function __construct(
         public $userKey,
         public array $userInfo,
@@ -29,7 +33,7 @@ class PresenceChannelJoinEvent implements ShouldBroadcast
     /**
      * Get the channels the event should broadcast on.
      *
-     * @return Channel|array
+     * @return Channel
      */
     public function broadcastOn()
     {

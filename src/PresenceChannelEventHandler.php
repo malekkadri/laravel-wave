@@ -7,6 +7,8 @@ use Qruto\Wave\Storage\BroadcastingEvent;
 
 class PresenceChannelEventHandler implements PresenceChannelEvent
 {
+    use BroadcastingUserIdentifier;
+
     public function isLeaveEvent(BroadcastingEvent $event, Authenticatable $user): bool
     {
         return $event->name === 'leave' && $this->fromPresenceChannel($event);
@@ -14,7 +16,13 @@ class PresenceChannelEventHandler implements PresenceChannelEvent
 
     public function isSelfLeaveEvent(BroadcastingEvent $event, Authenticatable $user): bool
     {
-        return $this->isLeaveEvent($event, $user) && $event->data['userId'] == $user->getAuthIdentifierForBroadcasting();
+        if (! $this->isLeaveEvent($event, $user) || ! is_array($event->data)) {
+            return false;
+        }
+
+        $eventUser = $event->data['userId'] ?? null;
+
+        return (is_string($eventUser) || is_int($eventUser)) && (string) $eventUser === $this->userKey($user);
     }
 
     public function fromPresenceChannel(BroadcastingEvent $event): bool
@@ -22,8 +30,11 @@ class PresenceChannelEventHandler implements PresenceChannelEvent
         return str_starts_with($event->channel, 'presence-');
     }
 
+    /** @return void */
     public function formatLeaveEventForSending(BroadcastingEvent $event)
     {
-        $event->data = $event->data['userInfo'];
+        if (is_array($event->data) && is_array($event->data['userInfo'] ?? null)) {
+            $event->data = $event->data['userInfo'];
+        }
     }
 }

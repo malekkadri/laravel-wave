@@ -19,12 +19,13 @@ class ClientEvent implements ShouldBroadcast
     /**
      * Create a new event instance.
      */
+    /** @param mixed $data Client-provided event data. */
     public function __construct(protected string $name, protected string $channel, public $data) {}
 
     /**
      * Get the channels the event should broadcast on.
      *
-     * @return Channel|array
+     * @return Channel
      */
     public function broadcastOn()
     {
@@ -35,6 +36,7 @@ class ClientEvent implements ShouldBroadcast
                 : new PrivateChannel($channelName->after('private-'));
     }
 
+    /** @return mixed The payload supplied to the broadcaster. */
     public function broadcastWith()
     {
         return is_scalar($this->data) ? [$this->data] : $this->data;

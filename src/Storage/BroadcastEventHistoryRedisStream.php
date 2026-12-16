@@ -7,6 +7,7 @@ use Illuminate\Redis\Connections\Connection;
 use Illuminate\Redis\Connections\PredisConnection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Redis;
+use RuntimeException;
 
 use function array_keys;
 use function get_object_vars;
@@ -29,6 +30,7 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
         return $this->db ??= Redis::connection(config('broadcasting.connections.redis.connection'));
     }
 
+    /** @return Collection<int, BroadcastingEvent> */
     public function getEventsFrom(string $id): Collection
     {
         [$timestamp, $sequence] = explode('-', $id);
@@ -59,9 +61,10 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
             1
         ));
 
-        return $keys === [] ? 0 : explode('-', reset($keys))[0];
+        return $keys === [] ? 0 : (int) explode('-', reset($keys))[0];
     }
 
+    /** @return string Redis stream ID of the stored event. */
     public function pushEvent(BroadcastingEvent $event)
     {
         $this->removeOldEvents();
@@ -72,11 +75,13 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
             JSON_THROW_ON_ERROR
         );
 
-        if ($this->connection() instanceof PredisConnection) {
-            // @phpstan-ignore argument.type
-            $id = $this->connection()->xAdd('broadcasted_events', $eventData, '*'); // @phpstan-ignore argument.type
-        } else {
-            $id = $this->connection()->xAdd('broadcasted_events', '*', $eventData);
+        $connection = $this->connection();
+        $id = $connection instanceof PredisConnection
+            ? $connection->command('xadd', ['broadcasted_events', $eventData, '*'])
+            : $connection->xAdd('broadcasted_events', '*', $eventData);
+
+        if (! is_string($id)) {
+            throw new RuntimeException('Redis did not return a history entry ID.');
         }
 
         $event->id = $id;
@@ -84,6 +89,7 @@ class BroadcastEventHistoryRedisStream implements BroadcastEventHistory
         return $id;
     }
 
+    /** @return void */
     public function removeOldEvents()
     {
         // Calculate the threshold timestamp. Events older than this should be removed.

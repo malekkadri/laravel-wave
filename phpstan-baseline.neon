@@ -1,11 +1,10 @@
 parameters:
     ignoreErrors:
+        # Laravel development server deliberately reads this CLI environment setting.
         -
-            message: "#^While loop condition is always true\\.$#"
+            message: "#^Called 'env' outside of the config directory.*#"
             count: 1
-            path: src/Console/Commands/SsePingCommand.php
-
-        -   "#^Called 'env' outside of the config directory.*#"
+            path: src/Console/Commands/ServeCommand.php
         -
             message: "#^Call to function method_exists\\(\\) with Illuminate\\\\Contracts\\\\Auth\\\\Authenticatable.*#"
             reportUnmatched: false

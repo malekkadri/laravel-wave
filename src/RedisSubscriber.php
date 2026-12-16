@@ -36,7 +36,11 @@ class RedisSubscriber implements ServerSentEventSubscriber
             }
         } finally {
             try {
-                $connection->disconnect();
+                if ($connection instanceof PhpRedisConnection) {
+                    $connection->disconnect();
+                } else {
+                    $connection->command('disconnect');
+                }
             } finally {
                 ignore_user_abort((bool) $previousIgnoreAbort);
                 event(new SseConnectionClosedEvent($request->user(), $socket));

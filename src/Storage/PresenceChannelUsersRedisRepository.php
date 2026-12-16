@@ -31,16 +31,25 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
         return implode(':', ['broadcasting_channels', $this->userKey($user), 'user_channels']);
     }
 
+    /** @param array<string, mixed> $value */
     protected function serialize(array $value): string
     {
         return json_encode($value, JSON_THROW_ON_ERROR);
     }
 
-    private function unserialize(string $value)
+    /** @return array<string, mixed> */
+    private function unserialize(string $value): array
     {
-        return json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        $data = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+
+        if (! is_array($data)) {
+            throw new \UnexpectedValueException('Redis presence metadata must be an array.');
+        }
+
+        return $data;
     }
 
+    /** @param array<string, mixed> $userInfo */
     public function join(string $channel, Authenticatable $user, array $userInfo, string $connectionId): bool
     {
         $userKey = $this->userKey($user);
@@ -91,12 +100,16 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
         );
     }
 
+    /** @return list<array<string, mixed>> */
     public function getUsers(string $channel): array
     {
-        return collect($this->connection()->hgetall($this->channelMemberKey($channel, 'users')))
-            ->map(fn ($userInfo) => $this->unserialize($userInfo))
-            ->values()
-            ->toArray();
+        $members = $this->connection()->hgetall($this->channelMemberKey($channel, 'users'));
+        $users = [];
+        foreach ($members ?: [] as $value) {
+            $users[] = $this->unserialize($value);
+        }
+
+        return $users;
     }
 
     private function evaluate(string $script, int $keyCount, string ...$arguments): bool
@@ -110,23 +123,21 @@ class PresenceChannelUsersRedisRepository implements PresenceChannelUsersReposit
         return (bool) $connection->command('eval', [$script, $keyCount, ...$arguments]);
     }
 
+    /** @return list<array{channel: string, user_info: array<string, mixed>}> */
     public function removeConnection(Authenticatable $user, string $connectionId): array
     {
-        return collect($this->connection()->smembers($this->userChannelsKey($user)))
-            ->map(function ($channel) use ($user, $connectionId) {
-                $userInfo = $this->unserialize($this->connection()->hget(
-                    $this->channelMemberKey($channel, 'users'),
-                    $this->userKey($user)
-                ));
+        $removed = [];
+        $channels = $this->connection()->smembers($this->userChannelsKey($user));
+        foreach ($channels ?: [] as $channel) {
+            $channel = (string) $channel;
+            $value = $this->connection()->hget($this->channelMemberKey($channel, 'users'), $this->userKey($user));
+            if (! is_string($value) || ! $this->leave($channel, $user, $connectionId)) {
+                continue;
+            }
 
-                if ($this->leave($channel, $user, $connectionId)) {
-                    return [
-                        'channel' => $channel,
-                        'user_info' => $userInfo,
-                    ];
-                }
+            $removed[] = ['channel' => $channel, 'user_info' => $this->unserialize($value)];
+        }
 
-                return null;
-            })->filter()->values()->all();
+        return $removed;
     }
 }

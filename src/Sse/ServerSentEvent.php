@@ -56,6 +56,7 @@ class ServerSentEvent implements Stringable
         return $event."\n";
     }
 
+    /** @return void */
     public function __invoke()
     {
         echo $this;

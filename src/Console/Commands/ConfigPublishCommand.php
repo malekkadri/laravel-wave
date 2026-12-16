@@ -11,7 +11,7 @@ class ConfigPublishCommand extends \Illuminate\Foundation\Console\ConfigPublishC
     /**
      * Override the base broadcast configuration file.
      *
-     * {@inheritdoc}
+     * @return array<string, string|false>
      */
     protected function getBaseConfigurationFiles(): array
     {

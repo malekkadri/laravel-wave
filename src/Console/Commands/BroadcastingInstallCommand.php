@@ -71,7 +71,7 @@ class BroadcastingInstallCommand extends \Illuminate\Foundation\Console\Broadcas
                 $bootstrapScriptPath
             );
 
-            if (! str_contains($bootstrapScript, './echo')) {
+            if (is_string($bootstrapScript) && ! str_contains($bootstrapScript, './echo')) {
                 File::append(
                     $bootstrapScriptPath,
                     PHP_EOL.file_get_contents(__DIR__.'/../../../stubs/echo-bootstrap-js.stub')
@@ -159,6 +159,7 @@ class BroadcastingInstallCommand extends \Illuminate\Foundation\Console\Broadcas
         ]);
     }
 
+    /** @return void */
     protected function askToStarRepository()
     {
         if (! confirm(
@@ -182,7 +183,7 @@ class BroadcastingInstallCommand extends \Illuminate\Foundation\Console\Broadcas
         }
     }
 
-    private function title()
+    private function title(): string
     {
         return PHP_EOL.<<<'TITLE'
         <fg=blue>

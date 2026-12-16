@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Redis;
 use Qruto\Wave\Events\PresenceChannelJoinEvent;
 use Qruto\Wave\Events\SseConnectionClosedEvent;
 use Qruto\Wave\Tests\Support\Events\SomePresenceEvent;
-use Qruto\Wave\Tests\Support\Events\SomePrivateEvent;
 use Qruto\Wave\Tests\Support\User;
 
 use function Pest\Laravel\actingAs;
@@ -108,7 +107,7 @@ it('doesn\'t receive events without access', function () {
     $connection = waveConnection();
     event(new SomePresenceEvent);
 
-    $connection->assertEventNotReceived(SomePrivateEvent::class);
+    $connection->assertEventNotReceived(SomePresenceEvent::class);
 });
 
 test('user leave all channels on connection close', function () {
