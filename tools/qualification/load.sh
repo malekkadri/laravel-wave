@@ -161,6 +161,19 @@ until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; d
 snapshot 'after Redis restart'
 run 10 after-redis-restart
 
+# Pause only the fixture Redis process to simulate a non-responsive peer.
+baseline=$(subscriber_ids)
+curl -fsSN --max-time 54 http://127.0.0.1:8123/wave > "$out/redis-stall.sse" &
+stalled=$!
+await_frame "$out/redis-stall.sse"
+snapshot 'before Redis stall'
+docker compose pause redis
+stall_exit=0
+wait "$stalled" || stall_exit=$?
+docker compose unpause redis
+[[ $stall_exit -ne 28 ]]
+assert_baseline "$baseline" 'unresponsive Redis' 8 no
+
 # Drain a live stream through the normal FPM graceful stop signal.
 baseline=$(subscriber_ids)
 curl -fsSN --max-time 60 http://127.0.0.1:8123/wave > "$out/fpm-graceful-stop.sse" &
