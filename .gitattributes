@@ -20,3 +20,5 @@
 
 *.php text eol=lf
 /tools export-ignore
+
+*.sh text eol=lf

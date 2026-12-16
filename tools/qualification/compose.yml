@@ -1,0 +1,28 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, 'yes']
+    ports: ['127.0.0.1:6383:6379']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+  php:
+    build: .
+    volumes: ['${WAVE_APP:?Set WAVE_APP}:/app']
+    working_dir: /app
+    environment:
+      APP_ENV: local
+      BROADCAST_CONNECTION: redis
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      SESSION_DRIVER: file
+    depends_on:
+      redis:
+        condition: service_healthy
+  nginx:
+    image: nginx:1.28-alpine
+    ports: ['127.0.0.1:8123:8080']
+    volumes: ['./nginx.conf:/etc/nginx/conf.d/default.conf:ro']
+    depends_on: [php]

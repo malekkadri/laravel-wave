@@ -23,14 +23,19 @@ const publish = (first, count) => promisify(execFile)(php, [...args, publisher, 
 const opened = [];
 const latencies = [];
 const initialUsage = process.cpuUsage();
-const deadline = AbortSignal.timeout(25000);
+const rounds = Number(process.env.WAVE_BENCH_ROUNDS ?? 1);
+const pauseMs = Number(process.env.WAVE_BENCH_PAUSE_MS ?? 0);
+if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(pauseMs) || pauseMs < 0) {
+    throw new Error('Rounds must be positive and pause milliseconds must be non-negative.');
+}
+const deadline = AbortSignal.timeout(25000 + rounds * (pauseMs + 2000));
 
 function open(lastId) {
     const controller = new AbortController();
     const signal = AbortSignal.any([deadline, controller.signal]);
     const ready = Promise.withResolvers();
     const seen = new Set();
-    const stream = { ready: ready.promise, seen, controller, id: lastId };
+    const stream = { ready: ready.promise, seen, duplicates: 0, controller, id: lastId };
     opened.push(stream);
 
     stream.read = (async () => {
@@ -55,11 +60,14 @@ function open(lastId) {
                         break;
                     case 'wave-benchmark.sample': {
                         const payload = JSON.parse(field('data'));
-                        if (payload.run === run && !seen.has(payload.sequence)) {
-                            seen.add(payload.sequence);
-                            stream.id = field('id');
-                            latencies.push(Date.now() - payload.sentAt);
+                        if (payload.run !== run) break;
+                        if (seen.has(payload.sequence)) {
+                            stream.duplicates++;
+                            break;
                         }
+                        seen.add(payload.sequence);
+                        stream.id = field('id');
+                        latencies.push(Date.now() - payload.sentAt);
                         break;
                     }
                 }
@@ -88,25 +96,40 @@ try {
     await Promise.all(streams.map((stream) => stream.ready));
     await delay(300);
     const started = performance.now();
-    await publish(0, events);
-    await waitUntil(() => streams.every((stream) => stream.seen.size === events));
+    for (let round = 0; round < rounds; round++) {
+        await publish(round * events, events);
+        if (round < rounds - 1) await delay(pauseMs, undefined, { signal: deadline });
+    }
+    const published = events * rounds;
+    try {
+        await waitUntil(() => streams.every((stream) => stream.seen.size === published));
+    } catch (error) {
+        console.log(JSON.stringify({ clients, connected: streams.filter((stream) => stream.id).length,
+            published, delivered: latencies.length, lost: clients * published - latencies.length,
+            duplicates: streams.reduce((total, stream) => total + stream.duplicates, 0),
+            error: String(error) }, null, 2));
+        throw error;
+    }
     const deliverySeconds = (performance.now() - started) / 1000;
     const sample = latencies.slice().sort((a, b) => a - b);
     const percentile = (p) => sample[Math.ceil(p * sample.length) - 1];
 
     const first = streams[0];
     first.controller.abort();
+    await publish(published, 3);
     const reconnectStart = performance.now();
-    await publish(events, 3);
     const resumed = open(first.id);
     await resumed.ready;
     const usage = process.cpuUsage(initialUsage);
 
     console.log(JSON.stringify({
         clients,
-        published: events,
+        connected: streams.length,
+        published,
+        lost: streams.length * published - sample.length,
+        duplicates: streams.reduce((total, stream) => total + stream.duplicates, 0),
         delivered: sample.length,
-        publishedPerSecond: events / deliverySeconds,
+        publishedPerSecond: published / deliverySeconds,
         deliveredPerSecond: sample.length / deliverySeconds,
         latencyMs: { p50: percentile(0.50), p95: percentile(0.95), p99: percentile(0.99) },
         reconnectMs: performance.now() - reconnectStart,
@@ -115,7 +138,7 @@ try {
         generatorCpuMs: (usage.user + usage.system) / 1000,
         generatorPeakRssKiB: process.resourceUsage().maxRSS,
     }, null, 2));
-    if (resumed.seen.size !== 3) process.exitCode = 1;
+    if (resumed.seen.size !== 3 || streams.some((stream) => stream.duplicates > 0)) process.exitCode = 1;
 } finally {
     for (const stream of opened) stream.controller.abort();
     await Promise.all(opened.map((stream) => stream.read));

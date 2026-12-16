@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export APP_ENV=local
+export BROADCAST_CONNECTION=redis
+export REDIS_HOST=127.0.0.1
+export REDIS_PORT=6383
+: "${WAVE_APP:?Set WAVE_APP to an isolated Laravel application}"
+
+out=build/qualification
+mkdir -p "$out"
+{
+    uname -a
+    lscpu
+    free -m
+    ulimit -n
+    docker version
+    docker compose version
+} > "$out/environment.txt"
+
+export COMPOSE_FILE=tools/qualification/compose.yml
+docker compose up -d --build --wait
+{
+    docker compose exec -T php php -v
+    docker compose exec -T php php --ri redis
+    docker compose exec -T nginx nginx -v
+    docker compose exec -T redis redis-server --version
+    docker compose exec -T php php artisan --version
+} >> "$out/environment.txt" 2>&1
+
+cleanup() {
+    docker compose logs --tail 80 > "$out/services.log" 2>&1 || true
+    kill "$sampler" 2>/dev/null || true
+    wait "$sampler" 2>/dev/null || true
+}
+(
+    while true; do
+        date -u +%FT%TZ
+        docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.PIDs}}' $(docker compose ps -q)
+        docker compose exec -T redis redis-cli INFO clients | grep -E '^(connected_clients|pubsub_clients):'
+        docker compose exec -T redis redis-cli INFO memory | grep -E '^(used_memory|used_memory_peak|used_memory_rss):'
+        sleep 2
+    done
+) > "$out/resource-samples.txt" 2>&1 &
+sampler=$!
+trap cleanup EXIT
+
+wait_for_connection() {
+    local frame rc=0
+    frame=$(curl -fsSN --max-time 3 http://127.0.0.1:8123/wave 2>/dev/null) || rc=$?
+    [[ $rc -eq 28 ]] && grep -q 'event: general.connected' <<< "$frame"
+}
+until wait_for_connection; do
+    attempts=$((${attempts:-0}+1))
+    if [[ $attempts -ge 8 ]]; then
+        echo 'Nginx did not flush an initial SSE frame through FastCGI.'
+        exit 1
+    fi
+    sleep 1
+done
+php "$WAVE_APP/artisan" sse:ping
+
+run() {
+    local clients=$1 label=$2
+    echo "Benchmark: $label"
+    node tools/benchmark/sse.mjs "$WAVE_APP" http://127.0.0.1:8123/wave "$clients" 50 | tee "$out/$label.json"
+    local connected
+    for ((attempt=0; attempt<12; attempt++)); do
+        php "$WAVE_APP/artisan" sse:ping >/dev/null
+        connected=$(docker compose exec -T redis redis-cli --raw CLIENT LIST TYPE PUBSUB | sed '/^$/d' | wc -l)
+        echo "$label: $connected active Redis subscriptions after disconnect" >> "$out/cleanup.txt"
+        if [[ $connected -eq 0 ]]; then return; fi
+        sleep 1
+    done
+    return 1
+}
+
+for clients in ${WAVE_CLIENT_COUNTS:-1 10 50 100}; do
+    run "$clients" "clients-$clients"
+done
+WAVE_BENCH_ROUNDS=8 WAVE_BENCH_PAUSE_MS=4000 run 10 sustained-10
+
+docker compose restart redis
+until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done
+run 10 after-redis-restart
