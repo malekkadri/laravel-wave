@@ -26,10 +26,12 @@ const latencies = [];
 const initialUsage = process.cpuUsage();
 const rounds = Number(process.env.WAVE_BENCH_ROUNDS ?? 1);
 const pauseMs = Number(process.env.WAVE_BENCH_PAUSE_MS ?? 0);
-if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(pauseMs) || pauseMs < 0) {
-    throw new Error('Rounds must be positive and pause milliseconds must be non-negative.');
+const startupMs = Number(process.env.WAVE_BENCH_STARTUP_MS ?? 25000);
+if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(pauseMs) || pauseMs < 0
+    || !Number.isSafeInteger(startupMs) || startupMs < 1) {
+    throw new Error('Rounds and startup milliseconds must be positive. Pause milliseconds must be non-negative.');
 }
-const deadline = AbortSignal.timeout(25000 + rounds * (pauseMs + 2000));
+const deadline = AbortSignal.timeout(startupMs + rounds * (pauseMs + 2000));
 
 function open(lastId) {
     const controller = new AbortController();
