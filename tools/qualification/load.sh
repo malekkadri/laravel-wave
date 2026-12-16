@@ -21,6 +21,18 @@ mkdir -p "$out"
 } > "$out/environment.txt"
 
 export COMPOSE_FILE=tools/qualification/compose.yml
+if ((${WAVE_FPM_WORKERS:-110} > 520)); then
+    memory_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+    if ((memory_kib < 8 * 1024 * 1024)); then
+        echo 'The runner has insufficient memory for the 1,000-client fixture.' >&2
+        exit 1
+    fi
+    pid_limit=$(cat /sys/fs/cgroup/pids.max 2>/dev/null || echo max)
+    if [[ $pid_limit != max ]] && ((pid_limit < 1200)); then
+        echo 'The runner has insufficient PID headroom for the 1,000-client fixture.' >&2
+        exit 1
+    fi
+fi
 docker compose up -d --build --wait || { docker compose logs > "$out/services.log" 2>&1; exit 1; }
 {
     docker compose exec -T php php -v
